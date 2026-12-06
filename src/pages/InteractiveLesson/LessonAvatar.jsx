@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CharacterViewport } from "../../character-engine/CharacterViewport.jsx";
+import VideoTeacher from "../../character-engine/VideoTeacher.jsx";
 import { avatarAction, cueAt, mouthEnergy, wordAt } from "./avatarTimeline";
 import { applySignFrame, frameAt, releaseSign, segmentAt, signBlend } from "../../character-engine/SignMotion.js";
 
@@ -8,8 +9,18 @@ import { applySignFrame, frameAt, releaseSign, segmentAt, signBlend } from "../.
 // pauses, seeks, changes speed and ends exactly with the video.
 // track: recorded signs for sentences, [{ start, end, clip, gloss }] in video seconds;
 // each clip is public/signs/<clip>.json, made from a signer's video by tools/sign-capture.
+// Two looks: the realistic video teacher (default), who explains with her hands
+// while a sentence is spoken, and the 3D signer, who also plays the recorded signs.
+const kindKey = "nipras.lessonAvatar.kind";
 export default function LessonAvatar({ videoRef, cues, track = [], source = "" }) {
   const character = useRef(null);
+  const [kind, setKind] = useState(() => { try { return localStorage.getItem(kindKey) === "signer" ? "signer" : "teacher"; } catch { return "teacher"; } });
+  const teacher = kind === "teacher";
+  const switchKind = () => {
+    const next = teacher ? "signer" : "teacher";
+    setKind(next);
+    try { localStorage.setItem(kindKey, next); } catch { /* private mode */ }
+  };
   const [clock, setClock] = useState({ t: 0, playing: false, ended: false, rate: 1 });
   const [seeks, setSeeks] = useState(0);
   const live = useRef(clock);
@@ -42,7 +53,7 @@ export default function LessonAvatar({ videoRef, cues, track = [], source = "" }
     return () => { cancelAnimationFrame(frame); for (const [name, fn] of Object.entries(events)) video.removeEventListener(name, fn); };
   }, [videoRef]);
 
-  const signing = !clock.ended && segmentAt(signedTrack.filter((s) => clips.current[s.clip]), clock.t);
+  const signing = !teacher && !clock.ended && segmentAt(signedTrack.filter((s) => clips.current[s.clip]), clock.t);
   const action = signing ? { state: "idle", cue: cueAt(cues, clock.t), point: false } : avatarAction({ cues, t: clock.t, playing: clock.playing, ended: clock.ended });
 
   // Point at the video once per sentence that talks about what is on screen.
@@ -59,7 +70,8 @@ export default function LessonAvatar({ videoRef, cues, track = [], source = "" }
     if (!video || !face) return;
     const playing = !video.paused && !video.ended;
     const energy = mouthEnergy({ cues, t: video.currentTime, playing });
-    face.setSpeech({ playing: energy > 0, energy });
+    // The video teacher talks for the whole sentence; the 3D mouth follows the pulses.
+    face.setSpeech({ playing: teacher ? playing && cueAt(cues, video.currentTime) >= 0 : energy > 0, energy });
   };
 
   // After the teacher's own animation, put the arms and fingers where the signer's were.
@@ -79,12 +91,14 @@ export default function LessonAvatar({ videoRef, cues, track = [], source = "" }
   const caption = index >= 0 ? wordAt(cues[index], clock.t) : null;
   return <div className="lesson-avatar" dir="rtl" data-state={action.state} data-playing={clock.playing || undefined}>
     <div className="lesson-avatar-stage">
-      <CharacterViewport ref={character} framing="signer" state={action.state} paused={!clock.playing} timeScale={clock.rate} onFrame={onFrame} onAfterFrame={onAfterFrame} settleKey={seeks} outline={false} />
+      {teacher ? <VideoTeacher ref={character} className="is-embedded" onFrame={onFrame} label="المعلّمة تشرح الدرس" />
+      : <CharacterViewport ref={character} framing="signer" state={action.state} paused={!clock.playing} timeScale={clock.rate} onFrame={onFrame} onAfterFrame={onAfterFrame} settleKey={seeks} outline={false} />}
+      {track.length > 0 && <button type="button" className="lesson-avatar-switch" onClick={switchKind}>{teacher ? "لغة الإشارة" : "المعلّمة"}</button>}
       {signing && <span className="lesson-avatar-gloss">{signing.seg.gloss}</span>}
     </div>
     <p className="lesson-avatar-caption" aria-live="off">
       {caption ? caption.words.map((w, i) => <span key={`${index}-${i}`} className={i === caption.index ? "is-now" : i < caption.index ? "is-said" : ""}>{w} </span>) : <span className="is-idle">{clock.ended ? "انتهى الشرح" : clock.playing ? "…" : "شغّل الفيديو"}</span>}
     </p>
-    <p className="lesson-avatar-note">{track.length ? (source || "إشارات مسجّلة") + " · باقي الشرح شخصية مرافقة" : "شخصية مرافقة تتبع الشرح · ليست ترجمة رسمية بلغة الإشارة"}</p>
+    <p className="lesson-avatar-note">{teacher ? "معلّمة ترافق الشرح · حركة الفم ليست مطابقة للكلمات" : track.length ? (source || "إشارات مسجّلة") + " · باقي الشرح شخصية مرافقة" : "شخصية مرافقة تتبع الشرح · ليست ترجمة رسمية بلغة الإشارة"}</p>
   </div>;
 }

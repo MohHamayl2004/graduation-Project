@@ -1,0 +1,31 @@
+/* Video teacher: the clips sit on top of a still poster; the playing one shows. */
+.video-teacher {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #d6d7d9;
+  border: 3px solid #fff;
+  box-shadow: 0 10px 26px rgb(16 32 26 / 0.22), 0 0 0 1px rgb(23 45 38 / 0.12);
+  pointer-events: none;
+}
+.video-teacher-poster,
+.video-teacher-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.video-teacher-clip {
+  opacity: 0;
+  z-index: 1;
+  /* Each clip dissolves into the next; the duration is set per change. */
+  transition: opacity 0.25s ease-in-out;
+}
+.video-teacher-clip.is-shown {
+  opacity: 1;
+}

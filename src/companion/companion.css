@@ -318,3 +318,22 @@
   box-shadow: 0 6px 24px #193c2d25;
   font-size: 14px;
 }
+
+/* Video teacher (base styles in character-engine/videoTeacher.css). */
+/* A ring while speaking, listening or thinking. */
+.nipras-companion[data-companion-state="speaking"] .video-teacher {
+  box-shadow: 0 10px 26px rgb(16 32 26 / 0.22), 0 0 0 3px #2f9e6f;
+}
+.nipras-companion[data-companion-state="listening"] .video-teacher {
+  box-shadow: 0 10px 26px rgb(16 32 26 / 0.22), 0 0 0 3px #e0a526;
+}
+.nipras-companion[data-companion-state="thinking"] .video-teacher {
+  box-shadow: 0 10px 26px rgb(16 32 26 / 0.22), 0 0 0 3px #7aa7d8;
+}
+.nipras-companion.has-glow .video-teacher,
+.nipras-companion.has-shadow .video-teacher {
+  filter: none;
+}
+.nipras-companion:has(.video-teacher)::before {
+  display: none;
+}

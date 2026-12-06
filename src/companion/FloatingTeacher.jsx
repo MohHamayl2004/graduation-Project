@@ -13,7 +13,7 @@ import {
   BookOpen,
   Grip,
 } from "lucide-react";
-import CharacterViewport from "../character-engine/CharacterViewport.jsx";
+import VideoTeacher from "../character-engine/VideoTeacher.jsx";
 import { mascotConfig } from "../config/mascotConfig.js";
 import { useTutorCompanion } from "./TutorCompanionContext.jsx";
 import { useCompanionVoice } from "./useCompanionVoice.js";
@@ -69,7 +69,8 @@ export default function FloatingTeacher() {
         : settings.size;
   const size = {
     width: Math.min(width, window.innerWidth - 16),
-    height: Math.min(width * 1.48 + 42, window.innerHeight - 16),
+    // The video teacher is a waist-up portrait (4:5).
+    height: Math.min(width * 1.25 + 42, window.innerHeight - 16),
   };
   const dimensions = useRef(size);
   dimensions.current = size;
@@ -319,10 +320,8 @@ export default function FloatingTeacher() {
   if (!eligible)
     return (
       <div className="nipras-companion-offscreen" aria-hidden="true">
-        <CharacterViewport
+        <VideoTeacher
           ref={character.viewport}
-          avatarId="male"
-          state="idle"
           onReady={character.onReady}
           onFrame={frame}
         />
@@ -358,11 +357,8 @@ export default function FloatingTeacher() {
           }}
           aria-label="اسحب المعلم بزر الفأرة الأيسر لتحريكه؛ الزر الأيمن لفتح القائمة"
         >
-          <CharacterViewport
+          <VideoTeacher
             ref={character.viewport}
-            avatarId="male"
-            state="idle"
-            outline={settings.glow}
             reducedMotion={settings.motion === 0 ? true : undefined}
             className="nipras-companion-canvas"
             onReady={character.onReady}
@@ -371,7 +367,7 @@ export default function FloatingTeacher() {
           />
           {failed && (
             <span className="nipras-companion-failed">
-              تعذر عرض المعلم ثلاثي الأبعاد
+              تعذر عرض المعلمة
             </span>
           )}
         </div>
