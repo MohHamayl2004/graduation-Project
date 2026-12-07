@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Maximize2, Minimize2, PersonStanding } from "lucide-react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import Sidebar from "../../components/layout/Sidebar";
 import StudentBadge from "../../components/common/StudentBadge";
@@ -11,9 +11,10 @@ import { useYouTubeLesson } from "./useYouTubeLesson";
 import { useVideoLesson } from "./useVideoLesson";
 import { useAuth } from "../../context/AuthContext";
 import { recordCheckpoint } from "../../services/progressService";
-import { lessonCaptions, lessonSigns, lessonSignSources } from "../../data/interactive/captions";
+import { lessonCaptions } from "../../data/interactive/captions";
 import LessonAvatar from "./LessonAvatar";
 import LessonTutor from "./LessonTutor";
+import VideoControls from "./VideoControls";
 import "./lessonAvatar.css";
 
 const AVATAR_KEY = "nipras-lesson-avatar";
@@ -105,58 +106,53 @@ export default function InteractiveLesson({ lesson: given }) {
                 ref={shell}
                 role={expanded ? "dialog" : undefined} aria-modal={expanded || undefined} aria-label={expanded ? "عرض الدرس الموسّع" : undefined}
                 data-expanded-player={expanded || undefined}
-                className={`overflow-hidden bg-black ${expanded ? "fixed inset-0 z-50 flex app-screen w-full items-center justify-center" : fullscreen ? "relative flex app-screen w-full items-center justify-center" : "relative rounded-2xl border border-border"}`}
+                className={`overflow-hidden bg-black ${expanded ? "fixed inset-0 z-50 flex app-screen w-full flex-col items-stretch justify-center" : fullscreen ? "relative flex app-screen w-full flex-col items-stretch justify-center" : "relative rounded-2xl border border-border"}`}
               >
                 {/* One frame: the video on the left, unchanged, and the companion on the right. */}
-                <div className={`lesson-frame${fullscreen ? " is-fullscreen" : ""}`}>
-                <div className={`lesson-frame-video ${fullscreen ? "aspect-video max-h-full w-full" : "aspect-video w-full"}`}>
+                <div className={`lesson-frame${fullscreen ? " is-fullscreen" : ""}${showAvatar ? " has-teacher" : ""}`}>
+                <div className="lesson-frame-video aspect-video w-full">
                   {isVideo ? (
                     <video
                       ref={local.video}
                       src={`${import.meta.env.BASE_URL}${lesson.source.src}`}
                       poster={lesson.source.poster ? `${import.meta.env.BASE_URL}${lesson.source.poster}` : undefined}
                       className="h-full w-full bg-black"
-                      controls
-                      controlsList="nofullscreen nodownload"
                       disablePictureInPicture
                       playsInline
                       preload="metadata"
+                      onClick={(e) => { const v = e.currentTarget; if (v.paused) v.play()?.catch(() => {}); else v.pause(); }}
                       onDoubleClick={toggleFullscreen}
                     />
                   ) : (
                     <div ref={youtube.mount} className="h-full w-full" />
                   )}
                 </div>
-                {showAvatar && <LessonAvatar videoRef={local.video} cues={captions} track={lessonSigns[id] || []} source={lessonSignSources[id]} />}
+                {showAvatar && <LessonAvatar videoRef={local.video} cues={captions} />}
+                {/* The teacher's question covers only the video; she stays beside it. */}
+                {state.current && (
+                  <div className="lq-layer">
+                    <CheckpointCard key={state.current.id} checkpoint={state.current} onAnswer={onAnswer} onResume={resume}
+                      number={lesson.checkpoints.findIndex((c) => c.id === state.current.id) + 1} total={lesson.checkpoints.length}
+                      answers={state.answers} checkpoints={lesson.checkpoints} />
+                  </div>
+                )}
                 </div>
 
-                <button
+                {isVideo && <VideoControls videoRef={local.video} checkpoints={lesson.checkpoints} fullscreen={fullscreen} onFullscreen={toggleFullscreen}
+                  avatar={captions ? { on: avatarOn, toggle: toggleAvatar } : null} />}
+                {!isVideo && <button
                   type="button"
                   onClick={toggleFullscreen}
                   aria-label={fullscreen ? "خروج من ملء الشاشة" : "ملء الشاشة"}
-                  className={`absolute ${isVideo ? "top-3" : "bottom-3"} left-3 z-20 grid h-11 w-11 place-items-center rounded-lg bg-ink/70 text-white hover:bg-ink`}
+                  className={`absolute bottom-3 left-3 z-20 grid h-11 w-11 place-items-center rounded-lg bg-ink/70 text-white hover:bg-ink`}
                 >
                   {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                </button>
-                {captions && <button
-                  type="button"
-                  onClick={toggleAvatar}
-                  aria-pressed={avatarOn}
-                  aria-label={avatarOn ? "إخفاء الشخصية المرافقة" : "إظهار الشخصية المرافقة"}
-                  title={avatarOn ? "إخفاء الشخصية المرافقة" : "إظهار الشخصية المرافقة"}
-                  className={`absolute top-3 left-16 z-20 grid h-11 w-11 place-items-center rounded-lg text-white ${avatarOn ? "bg-primary/80 hover:bg-primary" : "bg-ink/70 hover:bg-ink"}`}
-                >
-                  <PersonStanding size={18} />
                 </button>}
 
-                {(state.current || state.finished) && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-ink/70 p-3 backdrop-blur-sm sm:p-6">
+                {state.finished && !state.current && (
+                  <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/70 p-3 backdrop-blur-sm sm:p-6">
                     <div className="max-h-full w-full max-w-[640px] overflow-y-auto">
-                      {state.current ? (
-                        <CheckpointCard checkpoint={state.current} onAnswer={onAnswer} onResume={resume} />
-                      ) : (
-                        <LessonSummary checkpoints={lesson.checkpoints} answers={state.answers} onRestart={restart} />
-                      )}
+                      <LessonSummary checkpoints={lesson.checkpoints} answers={state.answers} onRestart={restart} />
                     </div>
                   </div>
                 )}

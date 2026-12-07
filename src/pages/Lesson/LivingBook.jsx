@@ -10,6 +10,7 @@ import { lesson11Leaves, enginePage, logicalPage, restoredLeaf, fitBookStage } f
 import { bookTutorQuestion } from '../../../shared/lessonBook';
 import { getBookProgress, saveBookLeaf, saveBookAttempt } from '../../services/lessonBookService';
 import FlipbookPage from './FlipbookPages';
+import { sound } from '../InteractiveBook/sound';
 import './living-book.css';
 
 if (typeof window === 'undefined') {
@@ -42,6 +43,7 @@ export function BookStage({ book, start, onRead, onAttempt, completed, onAsk, fo
     return node;
   }));
   onReadRef.current = onRead;
+  useEffect(() => { sound.prepare(); }, []); // the first page turn already plays the recording
   useEffect(() => { setSpreadQuestion(null); }, [current]);
 
   useEffect(() => {
@@ -127,6 +129,7 @@ export function BookStage({ book, start, onRead, onAttempt, completed, onAsk, fo
   const go = logical => {
     const flip = engine.current;
     if (!flip || flip.getState() !== 'read') return;
+    if (logical !== current) sound.flip(); // the same recorded page turn as the physics book
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) flip.turnToPage(enginePage(logical));
     else flip.flip(enginePage(logical), 'bottom');
   };

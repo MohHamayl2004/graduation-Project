@@ -12,6 +12,7 @@ import PlayerBar from "./PlayerBar";
 import Reveal from "./Reveal";
 import StudentBadge from "../../components/common/StudentBadge";
 import { buildSlides, lesson } from "./slides";
+import { announceNarration } from "../../character-engine/VideoTeacher.jsx";
 
 const MODE_ICONS = { BookOpen, LineChart, Volume2, MousePointerClick };
 const EVENT_LABELS = {
@@ -113,6 +114,10 @@ export default function Lesson() {
   }, [playing, index, slide, slides.length]);
 
   useEffect(() => () => stopSpeech(), []);
+
+  // The floating teacher explains with her hands while the lesson narrates.
+  useEffect(() => { announceNarration(playing); }, [playing]);
+  useEffect(() => () => announceNarration(false), []);
 
   useEffect(() => {
     const onKey = (e) => {

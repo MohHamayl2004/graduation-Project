@@ -6,7 +6,7 @@
   "source": {
     "kind": "video",
     "src": "lectures/1-1-stickman/film.mp4",
-    "duration": 253.2,
+    "duration": 243.567,
     "made_with": "Stickman Video Director (B1) — نبراس، بصوت ElevenLabs",
     "credits": [
       "موسيقى: Easy Lemon لـ Kevin MacLeod من incompetech.com، بترخيص CC BY 4.0، ومكررة تحت صوت الشرح.",
@@ -17,7 +17,7 @@
   "checkpoints": [
     {
       "id": "cp1",
-      "at": 81.39,
+      "at": 76.215,
       "question": "متوسط التغير بين نقطتين بيعتمد على شو؟",
       "kind": "choice",
       "choices": [
@@ -48,7 +48,7 @@
     },
     {
       "id": "cp2",
-      "at": 104.94,
+      "at": 101.897,
       "question": "إذا تغيّرت س من ٣ إلى ٧، كم Δس؟",
       "kind": "choice",
       "choices": [
@@ -79,7 +79,7 @@
     },
     {
       "id": "cp3",
-      "at": 149.24,
+      "at": 145.586,
       "question": "لنفس الاقتران ق(س) = س³ − ٥س + ٣، كم ق(٠)؟",
       "kind": "choice",
       "choices": [
@@ -110,7 +110,7 @@
     },
     {
       "id": "cp4",
-      "at": 168.86,
+      "at": 164.095,
       "question": "طلع عنا Δص = −٦. شو معنى الإشارة السالبة؟",
       "kind": "choice",
       "choices": [
@@ -141,7 +141,7 @@
     },
     {
       "id": "cp5",
-      "at": 198.77,
+      "at": 191.734,
       "question": "إذا كان Δص = ٨ و Δس = ٤، كم متوسط التغير؟",
       "kind": "choice",
       "choices": [
@@ -172,7 +172,7 @@
     },
     {
       "id": "cp-solve",
-      "at": 198.77,
+      "at": 191.734,
       "question": "حل: إذا كان ق(س) = س² + ١ ، جد متوسط التغير لما تتغير س من ١ إلى ٣.",
       "kind": "choice",
       "choices": [
@@ -203,7 +203,7 @@
     },
     {
       "id": "cp6",
-      "at": 226.68,
+      "at": 220.111,
       "question": "لنفس الاقتران، كم متوسط التغير لما تتغير س من ٠ إلى ٢؟",
       "kind": "choice",
       "choices": [
