@@ -109,8 +109,8 @@ export default function InteractiveLesson({ lesson: given }) {
                 className={`overflow-hidden bg-black ${expanded ? "fixed inset-0 z-50 flex app-screen w-full flex-col items-stretch justify-center" : fullscreen ? "relative flex app-screen w-full flex-col items-stretch justify-center" : "relative rounded-2xl border border-border"}`}
               >
                 {/* One frame: the video on the left, unchanged, and the companion on the right. */}
-                <div className={`lesson-frame${fullscreen ? " is-fullscreen" : ""}`}>
-                <div className={`lesson-frame-video ${fullscreen ? "aspect-video max-h-full w-full" : "aspect-video w-full"}`}>
+                <div className={`lesson-frame${fullscreen ? " is-fullscreen" : ""}${showAvatar ? " has-teacher" : ""}`}>
+                <div className="lesson-frame-video aspect-video w-full">
                   {isVideo ? (
                     <video
                       ref={local.video}
@@ -128,6 +128,14 @@ export default function InteractiveLesson({ lesson: given }) {
                   )}
                 </div>
                 {showAvatar && <LessonAvatar videoRef={local.video} cues={captions} />}
+                {/* The teacher's question covers only the video; she stays beside it. */}
+                {state.current && (
+                  <div className="lq-layer">
+                    <CheckpointCard key={state.current.id} checkpoint={state.current} onAnswer={onAnswer} onResume={resume}
+                      number={lesson.checkpoints.findIndex((c) => c.id === state.current.id) + 1} total={lesson.checkpoints.length}
+                      answers={state.answers} checkpoints={lesson.checkpoints} />
+                  </div>
+                )}
                 </div>
 
                 {isVideo && <VideoControls videoRef={local.video} checkpoints={lesson.checkpoints} fullscreen={fullscreen} onFullscreen={toggleFullscreen}
@@ -141,14 +149,10 @@ export default function InteractiveLesson({ lesson: given }) {
                   {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
                 </button>}
 
-                {(state.current || state.finished) && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-ink/70 p-3 backdrop-blur-sm sm:p-6">
+                {state.finished && !state.current && (
+                  <div className="absolute inset-0 z-30 flex items-center justify-center bg-ink/70 p-3 backdrop-blur-sm sm:p-6">
                     <div className="max-h-full w-full max-w-[640px] overflow-y-auto">
-                      {state.current ? (
-                        <CheckpointCard checkpoint={state.current} onAnswer={onAnswer} onResume={resume} />
-                      ) : (
-                        <LessonSummary checkpoints={lesson.checkpoints} answers={state.answers} onRestart={restart} />
-                      )}
+                      <LessonSummary checkpoints={lesson.checkpoints} answers={state.answers} onRestart={restart} />
                     </div>
                   </div>
                 )}

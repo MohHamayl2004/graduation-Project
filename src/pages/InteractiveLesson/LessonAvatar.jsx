@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import VideoTeacher from "../../character-engine/VideoTeacher.jsx";
 import { avatarAction, cueAt } from "./avatarTimeline";
+import { TEACHER_EVENT } from "./components/CheckpointCard";
 
 // The teacher beside the lesson video, in the same frame: just her, no text.
 // She has no player of her own: she reads the video element's clock, so she
@@ -29,6 +30,16 @@ export default function LessonAvatar({ videoRef, cues }) {
     character.current?.pointAtElement(videoRef.current, "right");
   }, [action.point, action.cue, clock.playing, videoRef]);
   useEffect(() => { if (clock.ended) pointedCue.current = -1; }, [clock.ended]);
+
+  // A question asks her to turn to it, and a right answer to nod.
+  useEffect(() => {
+    const react = (e) => {
+      if (e.detail?.gesture === "point") character.current?.pointAtElement(videoRef.current, "left");
+      if (e.detail?.gesture === "nod") character.current?.getControllers()?.animation.playGesture("encourage");
+    };
+    window.addEventListener(TEACHER_EVENT, react);
+    return () => window.removeEventListener(TEACHER_EVENT, react);
+  }, [videoRef]);
 
   // She talks for the whole of every spoken sentence, on the video's clock.
   const onFrame = () => {

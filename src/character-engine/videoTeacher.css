@@ -8,6 +8,8 @@
   border: 3px solid #fff;
   box-shadow: 0 10px 26px rgb(16 32 26 / 0.22), 0 0 0 1px rgb(23 45 38 / 0.12);
   pointer-events: none;
+  /* Its own stacking context: the clips' growing z-index never rises above the page (e.g. a question over the lesson). */
+  isolation: isolate;
 }
 .video-teacher-poster,
 .video-teacher-clip {

@@ -1,11 +1,18 @@
 /* The video and its companion character side by side in one frame:
    the video on the left keeps its own size and look; the character on the right. */
-.lesson-frame { display: flex; direction: ltr; width: 100%; background: #000; }
+.lesson-frame { position: relative; display: flex; direction: ltr; width: 100%; background: #000; }
 .lesson-frame-video { position: relative; flex: 1 1 auto; min-width: 0; }
-.lesson-frame.is-fullscreen { flex: 1 1 auto; min-height: 0; align-items: center; }
-.lesson-frame.is-fullscreen .lesson-frame-video { max-height: 100%; }
+/* Fullscreen: the frame takes the video's own shape (16:9 for the video's 70 %,
+   plus the teacher's panel) and is as large as the screen allows, so the video
+   fills its part exactly (no black bands) and the teacher is just as tall. */
+.lesson-frame.is-fullscreen { --frame-ratio: 1.7778; align-self: center; flex: 0 0 auto;
+  width: min(100%, calc((100dvh - 3.5rem) * var(--frame-ratio))); aspect-ratio: var(--frame-ratio); }
+.lesson-frame.is-fullscreen.has-teacher { --frame-ratio: 2.54; }
+.lesson-frame.is-fullscreen .lesson-frame-video { aspect-ratio: auto; height: 100%; }
+.lesson-frame.is-fullscreen + .lesson-controls, .lesson-frame.is-fullscreen ~ .lesson-controls { align-self: stretch; }
 .lesson-avatar { display: flex; flex: 0 0 30%; flex-direction: column; min-width: 0; background: #d6d7d9; }
 .lesson-frame.is-fullscreen .lesson-avatar { align-self: stretch; }
+@media (max-width: 640px) { .lesson-frame.is-fullscreen { width: 100%; aspect-ratio: auto; flex: 1 1 auto; } .lesson-frame.is-fullscreen .lesson-frame-video { aspect-ratio: 16 / 9; height: auto; } }
 .lesson-avatar-stage { position: relative; flex: 1; min-height: 0; }
 @media (max-width: 640px) {
   .lesson-frame { flex-direction: column; }
