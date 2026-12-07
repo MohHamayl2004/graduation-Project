@@ -76,6 +76,7 @@ export default function InteractiveBook() {
   const [active, setActive] = useState(null); // { page: index, id }
   const [flip, setFlip] = useState(null); // { dir: "next" | "prev", from, to } while a leaf is turning
   const [muted, setMuted] = useState(sound.muted);
+  useEffect(() => { sound.prepare(); }, []); // the first page turn already plays the recording
   const [host, setHost] = useState(null);
   const main = useRef(null);
   const [spread, setSpread] = useState(true);
