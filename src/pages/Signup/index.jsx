@@ -102,7 +102,7 @@ export default function Signup() {
 
   return (
     <div className="public-theme app-min-screen bg-surface text-ink">
-      <div className="mx-auto grid app-min-screen max-w-[1600px] lg:grid-cols-[46%_54%]">
+      <main className="mx-auto grid app-min-screen max-w-[1600px] lg:grid-cols-[46%_54%]">
         <section className="relative hidden overflow-hidden bg-primary px-10 py-10 text-white lg:flex lg:flex-col lg:px-14 lg:py-12">
           <div className="absolute -end-20 -top-20 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
           <div className="absolute -start-10 bottom-10 h-64 w-64 rounded-full bg-accent/20 blur-3xl" />
@@ -110,7 +110,7 @@ export default function Signup() {
           <Logo variant="white" height={32} className="relative z-10" />
 
           <div className="relative z-10 mt-14 max-w-[500px]">
-            <h1 className="font-display text-5xl font-semibold leading-[1.1]">{t("signup.heroTitle")}</h1>
+            <p className="font-display text-5xl font-semibold leading-[1.1]">{t("signup.heroTitle")}</p>
             <p className="mt-5 text-lg leading-8 text-white/85">{t("signup.heroSubtitle")}</p>
 
             <div className="mt-10 space-y-6">
@@ -154,7 +154,7 @@ export default function Signup() {
               </div>
             </div>
 
-            <h2 className="font-display text-4xl font-semibold tracking-tight">{t("signup.title")}</h2>
+            <h1 className="font-display text-4xl font-semibold tracking-tight">{t("signup.title")}</h1>
             <p className="mt-2 text-base text-ink-muted">
               {t("signup.alreadyHaveAccount")}{" "}
               <button type="button" onClick={() => navigate("/login")} className="font-semibold text-primary hover:underline">
@@ -332,7 +332,7 @@ export default function Signup() {
             <p className="mt-10 text-center text-sm text-ink-faint">{t("common:footer.copyright")}</p>
           </div>
         </section>
-      </div>
+      </main>
     </div>
   );
 }

@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StaticRouter } from "react-router-dom/server.js";
+import { StaticRouter } from "react-router-dom";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Server rendering with controlled API fixtures, not a live browser or database.
 test("dashboard renders honest empty, loaded, partial-failure and loading states", async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
   const originalWindow = globalThis.window;
   globalThis.window = { location: { hostname: "localhost" }, matchMedia: () => ({ matches: true }) };
   try {

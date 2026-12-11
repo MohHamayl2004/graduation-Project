@@ -27,7 +27,7 @@ test("visemes animate during playback and close immediately afterward", () => {
 });
 
 test("the teacher stays in its sidebar container for both playback states", async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
   try {
     const { default: TeacherCharacter } = await server.ssrLoadModule('/src/pages/AITutor/components/TeacherCharacter.jsx');
     for (const [playback, state] of [[undefined, 'idle'], ['playing', 'speaking'], ['cancelled', 'idle']]) {

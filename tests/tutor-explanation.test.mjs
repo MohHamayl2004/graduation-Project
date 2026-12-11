@@ -18,7 +18,7 @@ test('follow-up actions are grounded in the most recent completed, sourced respo
 });
 
 test('answer renders actions only when available and discloses missing sources', async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { default: AssistantMessage } = await server.ssrLoadModule('/src/pages/AITutor/components/AssistantMessage.jsx');
     const answer = { role: 'assistant', status: 'complete', content: 'الشرح', sources: [{ document: 'math', lesson: '1-2', pages: [19] }] };

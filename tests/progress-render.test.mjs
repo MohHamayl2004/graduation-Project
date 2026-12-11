@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StaticRouter } from "react-router-dom/server.js";
+import { StaticRouter } from "react-router-dom";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 
 test("progress shows loading, error, unavailable and real plan states", async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
   try {
     const { ProgressContent } = await server.ssrLoadModule("/src/pages/Progress/index.jsx");
     const render = (props) => renderToStaticMarkup(React.createElement(StaticRouter, null, React.createElement(ProgressContent, { days: 7, onDaysChange() {}, onRetry() {}, ...props })));

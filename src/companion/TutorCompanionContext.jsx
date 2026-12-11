@@ -92,7 +92,7 @@ export function TutorCompanionProvider({ children }) {
       {/* On a lesson video the companion beside the video takes over: the floating teacher steps aside. */}
       {auth?.user && loaded.current && !onVideoPage(location.pathname) && (
         <Suspense fallback={null}>
-          <FloatingTeacher />
+          <FloatingTeacher companion={value} />
         </Suspense>
       )}
     </Context.Provider>
