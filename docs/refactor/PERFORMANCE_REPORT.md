@@ -14,7 +14,7 @@ Values compare the retained baseline with the final local outputs. Browser timin
 | Root request median | 15.33 ms | 15.54 ms |
 | Root request p95 | 16.22 ms | 16.38 ms |
 | Backend working set after sample | 100.0 MiB | 106.4 MiB |
-| Duplicated lines, jscpd | 6.93%, 86 clone pairs | 6.84%, 85 clone pairs |
+| Duplicated lines, jscpd | 6.93%, 86 clone pairs | 6.86%, 84 clone pairs |
 | Circular imports, dependency-cruiser | 1 | 0 |
 
 Route splitting moved textbook and tutor code out of the entry graph. Startup sampling and working-set measurements are diagnostic snapshots. They do not establish throughput or GPU performance. The Boosthis connector was unavailable because its account billing was paused.
