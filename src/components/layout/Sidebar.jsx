@@ -115,7 +115,7 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
         data-collapsed={isCollapsed}
         onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
         onPointerLeave={() => setHovered(false)}
-        onFocusCapture={() => setFocusWithin(true)}
+        onFocusCapture={(event) => setFocusWithin(event.target.matches(":focus-visible"))}
         onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false); }}
         role={mobileOpen ? "dialog" : undefined}
         aria-modal={mobileOpen ? true : undefined}

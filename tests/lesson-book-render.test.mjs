@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server.js';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, StaticRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 test('lesson 1-1 renders the existing living book and its interactive leaves', async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { default: Lesson } = await server.ssrLoadModule('/src/pages/Lesson/index.jsx');
     const { default: FlipbookPage } = await server.ssrLoadModule('/src/pages/Lesson/FlipbookPages.jsx');
@@ -42,7 +41,7 @@ test('lesson 1-1 renders the existing living book and its interactive leaves', a
 });
 
 test('graph points support keyboard movement and isolate SVG definitions', async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { default: DiscoveryGraph, pointAfterKey } = await server.ssrLoadModule('/src/pages/Lesson/DiscoveryGraph.jsx');
     assert.equal(pointAfterKey(-1, 'ArrowRight'), -0.9);

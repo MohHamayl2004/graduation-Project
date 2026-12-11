@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import VideoTeacher from "../character-engine/VideoTeacher.jsx";
 import { mascotConfig } from "../config/mascotConfig.js";
-import { useTutorCompanion } from "./TutorCompanionContext.jsx";
 import { useCompanionVoice } from "./useCompanionVoice.js";
 import {
   clampPosition,
@@ -39,7 +38,7 @@ function initialPosition() {
   } catch {}
   return { x: 16, y: 80 };
 }
-export default function FloatingTeacher() {
+export default function FloatingTeacher({ companion }) {
   const {
     chat,
     character,
@@ -49,7 +48,7 @@ export default function FloatingTeacher() {
     eligible,
     menuRequest,
     voiceNavigation,
-  } = useTutorCompanion();
+  } = companion;
   const navigate = useNavigate(),
     host = useRef(null),
     panel = useRef(null),

@@ -6,16 +6,16 @@ import Signup from "../pages/Signup";
 import Analysis from "../pages/Analysis";
 import Dashboard from "../pages/Dashboard";
 import Lectures from "../pages/Lectures";
-import LessonVideoPage from "../pages/Lectures/AssessmentPlayer";
 import StudyPlan from "../pages/StudyPlan";
 import Progress from "../pages/Progress";
 import Quizzes from "../pages/Quizzes";
-import AITutor from "../pages/AITutor";
-import Lesson from "../pages/Lesson";
-import SlideLesson from "../pages/Lesson/SlideLesson";
-import InteractiveLesson from "../pages/InteractiveLesson";
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
+const LessonVideoPage = lazy(() => import("../pages/Lectures/AssessmentPlayer"));
+const AITutor = lazy(() => import("../pages/AITutor"));
+const Lesson = lazy(() => import("../pages/Lesson"));
+const SlideLesson = lazy(() => import("../pages/Lesson/SlideLesson"));
+const InteractiveLesson = lazy(() => import("../pages/InteractiveLesson"));
 const Subscription = lazy(() => import("../pages/Subscription"));
 const MathUnit = lazy(() => import('../pages/MathUnit'));
 const Admin = lazy(() => import("../pages/Admin"));
@@ -23,7 +23,9 @@ const Coupons = lazy(() => import("../pages/Admin/Coupons"));
 const InteractiveBook = lazy(() => import("../pages/InteractiveBook"));
 const loadingPage = <p role="status" className="p-8 text-center text-ink-muted">جاري تحميل الصفحة…</p>;
 
-const privatePage = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
+const privatePage = (page) => (
+  <ProtectedRoute><Suspense fallback={loadingPage}>{page}</Suspense></ProtectedRoute>
+);
 
 function PublicHome() {
   const { auth } = useAuth();
@@ -49,15 +51,15 @@ export default function AppRoutes() {
       <Route path="/lesson/:code" element={privatePage(<Lesson />)} />
       <Route path="/lesson" element={privatePage(<Lesson />)} />
       <Route path="/lesson-slides" element={privatePage(<SlideLesson />)} />
-      <Route path="/math-unit" element={privatePage(<Suspense fallback={loadingPage}><MathUnit /></Suspense>)} />
-      <Route path="/math-unit/:code" element={privatePage(<Suspense fallback={loadingPage}><MathUnit /></Suspense>)} />
+      <Route path="/math-unit" element={privatePage(<MathUnit />)} />
+      <Route path="/math-unit/:code" element={privatePage(<MathUnit />)} />
       <Route path="/study-plan" element={privatePage(<StudyPlan />)} />
       <Route path="/progress" element={privatePage(<Progress />)} />
       <Route path="/quizzes" element={privatePage(<Quizzes />)} />
       <Route path="/ai-tutor" element={privatePage(<AITutor />)} />
       <Route path="/interactive" element={privatePage(<InteractiveLesson />)} />
       <Route path="/interactive/:id" element={privatePage(<InteractiveLesson />)} />
-      <Route path="/book/physics" element={privatePage(<Suspense fallback={loadingPage}><InteractiveBook /></Suspense>)} />
+      <Route path="/book/physics" element={privatePage(<InteractiveBook />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
