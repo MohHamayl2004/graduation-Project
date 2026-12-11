@@ -1,6 +1,6 @@
 import "../config/env.js";
 import mongoose from "mongoose";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { randomBytes } from "node:crypto";
 import { writeFile, readFile, mkdir } from "node:fs/promises";
 import { resolve, dirname } from "node:path";

@@ -21,7 +21,7 @@ export function createLessonBooksRouter({ model = LessonBookProgress, guard = pr
     if (bookLeaf !== undefined && !leaf) throw badRequest();
     const page = leaf ? leaf.pdfPage : req.body?.page;
     if (!lessonPage(req.params.lessonId, page)) throw badRequest();
-    const progress = await model.findOneAndUpdate({ owner: req.user._id, lessonId: req.params.lessonId }, { $set: { lastPage: page, ...(leaf ? { bookLeaf } : {}) } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+    const progress = await model.findOneAndUpdate({ owner: req.user._id, lessonId: req.params.lessonId }, { $set: { lastPage: page, ...(leaf ? { bookLeaf } : {}) } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean();
     res.json({ progress });
   }));
   router.post('/:lessonId/attempts', asyncHandler(async (req, res) => {
@@ -29,7 +29,7 @@ export function createLessonBooksRouter({ model = LessonBookProgress, guard = pr
     const correct = evaluateBookAnswer(req.params.lessonId, activityId, answer);
     if (correct === null) throw badRequest();
     const update = { $push: { attempts: { $each: [{ activityId, answer: answer.trim(), correct, at: new Date() }], $slice: -100 } }, ...(correct ? { $addToSet: { completedActivities: activityId } } : {}) };
-    const progress = await model.findOneAndUpdate({ owner: req.user._id, lessonId: req.params.lessonId }, update, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+    const progress = await model.findOneAndUpdate({ owner: req.user._id, lessonId: req.params.lessonId }, update, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).lean();
     res.json({ correct, progress });
   }));
   return router;

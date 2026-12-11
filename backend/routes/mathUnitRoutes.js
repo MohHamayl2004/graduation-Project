@@ -77,7 +77,7 @@ export function createMathUnitRouter({
         .findOneAndUpdate(
           scope(req.user._id, lesson.code),
           { $set: { lastPage: page } },
-          { upsert: true, new: true, setDefaultsOnInsert: true },
+          { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
         )
         .lean();
       res.json({ progress });
@@ -110,7 +110,7 @@ export function createMathUnitRouter({
       const progress = await model
         .findOneAndUpdate(scope(req.user._id, req.params.code), update, {
           upsert: true,
-          new: true,
+          returnDocument: "after",
           setDefaultsOnInsert: true,
         })
         .lean();
@@ -173,7 +173,7 @@ export function createMathUnitRouter({
               },
             },
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true },
+          { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
         )
         .lean();
       res.json({

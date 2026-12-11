@@ -248,7 +248,7 @@ export default function Landing() {
               </div>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">المنتج</h4>
+              <h2 className="text-sm font-semibold tracking-wide">المنتج</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>المعلّم الذكي</li>
                 <li>إنشاء الاختبارات</li>
@@ -257,7 +257,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">المصادر</h4>
+              <h2 className="text-sm font-semibold tracking-wide">المصادر</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>دليل الاستخدام</li>
                 <li>مركز المساعدة</li>
@@ -266,7 +266,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">قانوني</h4>
+              <h2 className="text-sm font-semibold tracking-wide">قانوني</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>سياسة الخصوصية</li>
                 <li>شروط الاستخدام</li>

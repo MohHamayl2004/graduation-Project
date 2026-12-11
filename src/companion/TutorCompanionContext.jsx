@@ -43,6 +43,7 @@ export function TutorCompanionProvider({ children }) {
     assessmentAnswer,
   });
   const [menuRequest, setMenuRequest] = useState(0);
+  const [tutorComposerTop, setTutorComposerTop] = useState(null);
   const eligible =
     Boolean(auth?.user) &&
     /^\/(ai-tutor|dashboard|lectures|lesson|interactive|math-unit|study-plan|progress|quizzes|analysis)(\/|$)/.test(
@@ -84,6 +85,8 @@ export function TutorCompanionProvider({ children }) {
     token: auth?.token,
     eligible,
     menuRequest,
+    tutorComposerTop: /^\/ai-tutor\/?$/.test(location.pathname) ? tutorComposerTop : null,
+    setTutorComposerTop,
     voiceNavigation,
   };
   return (
@@ -92,7 +95,7 @@ export function TutorCompanionProvider({ children }) {
       {/* On a lesson video the companion beside the video takes over: the floating teacher steps aside. */}
       {auth?.user && loaded.current && !onVideoPage(location.pathname) && (
         <Suspense fallback={null}>
-          <FloatingTeacher />
+          <FloatingTeacher companion={value} />
         </Suspense>
       )}
     </Context.Provider>

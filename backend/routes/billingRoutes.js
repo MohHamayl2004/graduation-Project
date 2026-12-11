@@ -16,7 +16,7 @@ router.get("/", asyncHandler(async (req, res) => {
 router.patch("/city", asyncHandler(async (req, res) => {
   if (!palestinianCities.includes(req.body?.city)) throw new ApiError(400, "INVALID_CITY", "اختر المدينة من القائمة");
   if (req.user.city === req.body.city) return res.json({ user: userDto(req.user) });
-  const user = await User.findOneAndUpdate({ _id: req.user._id, city: { $nin: palestinianCities } }, { $set: { city: req.body.city } }, { new: true });
+  const user = await User.findOneAndUpdate({ _id: req.user._id, city: { $nin: palestinianCities } }, { $set: { city: req.body.city } }, { returnDocument: "after" });
   if (!user) throw new ApiError(409, "CITY_ALREADY_SET", "المدينة محفوظة مسبقًا ولا تحتاج اختيارها مرة ثانية");
   res.json({ user: userDto(user) });
 }));
