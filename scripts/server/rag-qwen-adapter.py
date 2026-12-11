@@ -8,8 +8,11 @@ import os
 import time
 from pathlib import Path
 
-os.environ.setdefault('NIPRAS_TUTOR_MODEL', 'qwen3.5-9b')
-os.environ.setdefault('NIPRAS_SERVICE_KEY', Path('/workspace/nipras/api-key').read_text().strip())
+MODEL = os.environ.setdefault('NIPRAS_TUTOR_MODEL', 'qwen3.5-9b')
+KEY = os.environ.get('NIPRAS_SERVICE_KEY') or Path('/workspace/nipras/api-key').read_text().strip()
+if not KEY:
+    raise RuntimeError('NIPRAS_SERVICE_KEY must be configured')
+os.environ['NIPRAS_SERVICE_KEY'] = KEY
 os.environ.setdefault('CUDA_VISIBLE_DEVICES', '')
 os.environ.setdefault('OMP_NUM_THREADS', '8')
 
@@ -18,10 +21,9 @@ from rag.tutor import Tutor
 import rag.service as service
 
 URL = 'http://127.0.0.1:8000'
-KEY = os.environ['NIPRAS_SERVICE_KEY']
 
 def payload(prompt, model=None, temperature=None, stream=False, format=None, **_kwargs):
-    body = {'model': model or 'qwen3.5-9b', 'messages': [
+    body = {'model': model or MODEL, 'messages': [
         {'role': 'system', 'content': 'أنت معلم نبراس. التزم بالمادة المرجعية والحسابات الموثقة في الطلب، وأجب بالعربية باختصار دون عرض التفكير الداخلي.'},
         {'role': 'user', 'content': prompt}], 'temperature': .6 if temperature is None else temperature,
         'max_tokens': 768, 'stream': stream, 'chat_template_kwargs': {'enable_thinking': False}}
@@ -59,11 +61,15 @@ def generate_stream(prompt, model=None, temperature=None, timeout=None, **kwargs
 
 def model_reachable():
     try:
-        return requests.get(URL+'/v1/models', headers={'Authorization':'Bearer '+KEY}, timeout=3).ok
-    except requests.RequestException:
+        with requests.get(URL + '/v1/models', headers={'Authorization': 'Bearer ' + KEY}, timeout=3) as response:
+            response.raise_for_status()
+            inventory = response.json()
+    except (requests.RequestException, ValueError):
         return False
+    models = inventory.get('data') if isinstance(inventory, dict) else None
+    return isinstance(models, list) and any(isinstance(item, dict) and item.get('id') == MODEL for item in models)
 
-service._tutor = Tutor(model='qwen3.5-9b', generate_fn=generate, stream_fn=generate_stream)
+service._tutor = Tutor(model=MODEL, generate_fn=generate, stream_fn=generate_stream)
 service.ollama_reachable = model_reachable
 service.warm()
 

@@ -18,7 +18,7 @@ export const assessmentChanged = (plan, assessment) => Boolean(plan.generated &&
 // A plan generated before newer in-video answers no longer matches what the student needs.
 export const resultsChanged = (plan, byLesson) => Boolean(plan.generated && byLesson && masteryChanged(plan.generated.mastery?.snapshot, byLesson, plan.lessonIds || []));
 const planDto = (document, assessment, byLesson) => {
-  const plan = document.toObject ? document.toObject() : document;
+  const plan = document.toObject ? document.toObject({ minimize: false }) : document;
   const studyDays = plan.studyDays?.length ? plan.studyDays : [...new Set((plan.availability || []).map((s) => s.date))];
   return { ...plan, generatedStale: Boolean(plan.generatedStale || assessmentChanged(plan, assessment) || resultsChanged(plan, byLesson)), resultsChanged: resultsChanged(plan, byLesson), parentWeeklyId: plan.parentWeeklyId ? String(plan.parentWeeklyId) : null, studyDays, ...(plan.type === "weekly" ? { availability: [], totalMinutes: null } : {}), examDate: plan.examDate ? new Date(plan.examDate).toISOString().slice(0, 10) : null };
 };
@@ -56,7 +56,7 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
     if (plan.generated && req.body.expectedRevision !== (plan.generationRevision || 0)) throw new ApiError(409, "PLAN_CHANGED", "تغيّرت الخطة؛ حدّث الصفحة قبل إعادة التوليد");
     const data = normalize(planDto(plan)); await validateParent(data, req.user._id);
     const generated = { ...generateStudySchedule(data, assessment, new Date(), byLesson), requestKey: typeof req.body.requestKey === "string" ? req.body.requestKey.slice(0, 80) : null };
-    const updated = await planModel.findOneAndUpdate({ _id: plan._id, owner: req.user._id, ...revisionFilter(plan) }, { $set: { generated, generatedStale: false }, $inc: { generationRevision: 1 } }, { new: true, runValidators: true });
+    const updated = await planModel.findOneAndUpdate({ _id: plan._id, owner: req.user._id, ...revisionFilter(plan) }, { $set: { generated, generatedStale: false }, $inc: { generationRevision: 1 } }, { returnDocument: "after", runValidators: true });
     if (!updated) throw new ApiError(409, "PLAN_CHANGED", "تغيّرت الخطة أثناء التوليد؛ حدّث القائمة وحاول مرة ثانية");
     res.json({ plan: planDto(updated, assessment, byLesson) });
   }));
@@ -71,7 +71,7 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
       const children = await planModel.find({ owner: req.user._id, parentWeeklyId: plan._id }).lean();
       if (children.some((child) => !data.studyDays.includes(child.periodStart) || child.lessonIds.some((id) => !data.lessonIds.includes(id)) || child.goal !== data.goal || planDto(child).examDate !== data.examDate)) throw new ApiError(409, "LINKED_DAYS_CONFLICT", "التعديل يتعارض مع يوميات مرتبطة؛ عدّل اليوميات أو احذفها أولًا");
     }
-    const updated = await planModel.findOneAndUpdate({ _id: plan._id, owner: req.user._id, ...revisionFilter(plan) }, { $set: { ...data, generatedStale: Boolean(plan.generated) }, $inc: { generationRevision: 1 } }, { new: true, runValidators: true });
+    const updated = await planModel.findOneAndUpdate({ _id: plan._id, owner: req.user._id, ...revisionFilter(plan) }, { $set: { ...data, generatedStale: Boolean(plan.generated) }, $inc: { generationRevision: 1 } }, { returnDocument: "after", runValidators: true });
     if (!updated) throw new ApiError(409, "PLAN_CHANGED", "تغيّرت الخطة؛ حدّث القائمة قبل التعديل");
     res.json({ plan: planDto(updated) });
   }));
@@ -82,7 +82,7 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
     const data = validateAssessment(req.body);
     // Intermediate edits update answers and scores together without revoking completion.
     if (!req.body.complete) delete data.completedAt;
-    const assessment = await model.findOneAndUpdate({ owner: req.user._id }, { $set: data }, { upsert: true, new: true, runValidators: true });
+    const assessment = await model.findOneAndUpdate({ owner: req.user._id }, { $set: data }, { upsert: true, returnDocument: "after", runValidators: true });
     res.json({ assessment });
   }));
   router.get("/plans", asyncHandler(async (req, res) => {

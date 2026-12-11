@@ -40,7 +40,12 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
     inFlight.add(busyKey);
 
     const upstream = new AbortController();
-    const timer = setTimeout(() => upstream.abort(new Error(TIMEOUT.code)), config().timeoutMs);
+    const timer = setTimeout(() => upstream.abort(new ApiError(504, TIMEOUT.code, TIMEOUT.message)), config().timeoutMs);
+    const cancelOnClose = () => {
+      if (!res.writableEnded) upstream.abort(new Error("client closed"));
+    };
+    res.once("close", cancelOnClose);
+    if (res.destroyed) cancelOnClose();
 
     try {
       const history = chats.historyFor(chat);
@@ -51,10 +56,14 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       // failed answer beside it, so the chat never shows an unanswered gap.
       let events;
       try {
+        upstream.signal.throwIfAborted();
         events = await openStream({ question: content, history, signal: upstream.signal });
       } catch (error) {
-        await chats.saveAssistantMessage(ownerId, chat._id, new mongoose.Types.ObjectId(), { status: "failed", content: "", meta: { errorCode: error.code || "AI_UNAVAILABLE" } });
-        throw error;
+        const failure = upstream.signal.aborted ? upstream.signal.reason : error;
+        const errorCode = failure.code || (upstream.signal.aborted ? INTERRUPTED.code : "AI_UNAVAILABLE");
+        await chats.saveAssistantMessage(ownerId, chat._id, new mongoose.Types.ObjectId(), { status: "failed", content: "", meta: { errorCode } });
+        if (res.destroyed) return;
+        throw failure;
       }
 
       res.status(200);
@@ -63,15 +72,12 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders?.();
 
-      // The student closed the page or pressed stop: stop the model too.
-      res.on("close", () => { if (!res.writableEnded) upstream.abort(new Error("client closed")); });
-
       const send = (event) => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(event)}\n`); };
       const messageId = new mongoose.Types.ObjectId();
       const result = await relayTutorStream({
         events,
         send,
-        interruption: () => (upstream.signal.reason?.message === TIMEOUT.code ? TIMEOUT : INTERRUPTED),
+        interruption: () => (upstream.signal.reason?.code === TIMEOUT.code ? TIMEOUT : INTERRUPTED),
         ids: { chatId: String(chat._id), messageId: String(messageId), userMessageId: String(userMessage._id) }
       });
 
@@ -79,6 +85,7 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       if (!res.writableEnded) res.end();
     } finally {
       clearTimeout(timer);
+      res.off("close", cancelOnClose);
       inFlight.delete(busyKey);
     }
   });

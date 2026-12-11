@@ -4,7 +4,7 @@ import {validateAvatar} from '../validation/profileAvatar.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import {ApiError} from '../errors/ApiError.js';
 
-export function createAvatarHandler({saveAvatar=(id,avatarUrl)=>User.findByIdAndUpdate(id,{$set:{avatarUrl}},{new:true,runValidators:true})}={}){
+export function createAvatarHandler({saveAvatar=(id,avatarUrl)=>User.findByIdAndUpdate(id,{$set:{avatarUrl}},{returnDocument:"after",runValidators:true})}={}){
   return asyncHandler(async(req,res)=>{
     const avatarUrl=validateAvatar(req.body?.avatarUrl);
     const user=await saveAvatar(req.user._id,avatarUrl);

@@ -125,6 +125,48 @@ test("AI service down: a JSON 503 before any streaming, and a failed answer is r
   assert.deepEqual(chats.store.get(id).messages.map((m) => [m.role, m.status]), [["user", "complete"], ["assistant", "failed"]]);
 });
 
+test("a timeout opening the model returns a JSON 504 and records AI_TIMEOUT", async () => {
+  const { app, chats } = appWith({
+    openStream: async ({ signal }) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    }),
+    timeoutMs: 100
+  });
+  const id = (await request(app).post("/api/tutor/chats").set(as(ALICE)).send({})).body.chat.id;
+  const response = await request(app).post(`/api/tutor/chats/${id}/messages`).set(as(ALICE)).send({ content: "س" });
+  assert.equal(response.status, 504);
+  assert.equal(response.body.code, "AI_TIMEOUT");
+  const saved = chats.store.get(id).messages.at(-1);
+  assert.deepEqual([saved.status, saved.meta.errorCode], ["failed", "AI_TIMEOUT"]);
+});
+
+test("leaving before the model opens cancels the upstream and releases the student lock", async () => {
+  let upstreamStarted;
+  const opening = new Promise((resolve) => { upstreamStarted = resolve; });
+  const { app, chats } = appWith({ openStream: async ({ question, signal }) => {
+    if (question !== "س") return fromArray([]);
+    upstreamStarted();
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  } });
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const id = (await request(server).post("/api/tutor/chats").set(as(ALICE)).send({})).body.chat.id;
+    const path = `/api/tutor/chats/${id}/messages`;
+    const req = http.request({ host: "127.0.0.1", port: server.address().port, path, method: "POST", headers: { "Content-Type": "application/json", ...as(ALICE) } });
+    req.on("error", () => {});
+    req.end(JSON.stringify({ content: "س" }));
+    await opening;
+    req.destroy();
+
+    const messages = chats.store.get(id).messages;
+    for (let attempt = 0; attempt < 50 && messages.length < 2; attempt++) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual([messages.at(-1).status, messages.at(-1).meta?.errorCode], ["failed", "AI_INTERRUPTED"]);
+    const next = await request(server).post(path).set(as(ALICE)).send({ content: "سؤال آخر" });
+    assert.equal(next.status, 200);
+  } finally { server.close(); }
+});
+
 test("one answer at a time per student: a second question while streaming is 409", async () => {
   let release;
   const gate = new Promise((r) => { release = r; });

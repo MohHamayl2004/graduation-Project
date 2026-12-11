@@ -44,7 +44,7 @@ export async function applyPayment(payment) {
       ...(revision ? { "subscription.revision": revision } : { $or: [{ "subscription.revision": 0 }, { "subscription.revision": { $exists: false } }] }) };
     const currentUpdate = next.startsAt <= new Date() ? Object.fromEntries(Object.entries({ ...next, activationSource: source }).map(([k, v]) => [`subscription.${k}`, v])) : {};
     const updated = await User.findOneAndUpdate(filter, { ...(Object.keys(currentUpdate).length ? { $set: currentUpdate } : {}),
-      $push: { "subscription.periods": period }, $inc: { "subscription.revision": 1 }, $addToSet: { "subscription.appliedPaymentIds": payment._id } }, { new: true });
+      $push: { "subscription.periods": period }, $inc: { "subscription.revision": 1 }, $addToSet: { "subscription.appliedPaymentIds": payment._id } }, { returnDocument: "after" });
     if (updated) break;
     if (attempt === 7) throw new ApiError(409, "BILLING_BUSY", "هناك تحديث آخر للحساب؛ أعد المحاولة بنفس العملية");
   }
@@ -65,7 +65,7 @@ export async function simulatePayment(user, input = {}) {
     const quote = await quoteFor(user, input.tier, input.couponCode);
     const renewal = Boolean(await Payment.exists({ owner: user._id, status: "completed" })) || effectiveSubscription(user).status === "ACTIVE";
     const data = { owner: user._id, key: input.key, reference: `DEMO-${randomUUID()}`, ...quote, renewal, city: user.city, status: "pending" };
-    try { payment = await Payment.findOneAndUpdate({ owner: user._id, key: input.key }, { $setOnInsert: data }, { upsert: true, new: true }); }
+    try { payment = await Payment.findOneAndUpdate({ owner: user._id, key: input.key }, { $setOnInsert: data }, { upsert: true, returnDocument: "after" }); }
     catch (error) { if (error.code !== 11000) throw error; payment = await Payment.findOne({ owner: user._id, key: input.key }); }
     if (payment.tier !== input.tier) throw new ApiError(409, "PAYMENT_KEY_REUSED", "استخدم عملية جديدة للباقة الجديدة");
   }
@@ -100,7 +100,7 @@ export async function adminStudentAction(actor, studentId, input = {}) {
   } else if (["block", "unblock"].includes(input.action)) {
     update = { $set: { status: input.action === "block" ? "INACTIVE" : "ACTIVE", blockReason: input.action === "block" ? reason : null } };
   } else throw new ApiError(400, "INVALID_ACTION", "العملية غير صالحة");
-  const changed = await User.findByIdAndUpdate(student._id, update, { new: true, runValidators: true });
+  const changed = await User.findByIdAndUpdate(student._id, update, { returnDocument: "after", runValidators: true });
   await AdminEvent.create({ actor: actor._id, student: student._id, action: input.action, reason, details: { tier: input.tier || null, before: effectiveSubscription(student), after: effectiveSubscription(changed) } });
   return userDto(changed);
 }

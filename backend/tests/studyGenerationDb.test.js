@@ -30,10 +30,13 @@ test("database generation, snapshots, old plans, replacement, retries, editing a
     assert.equal(result.status, 200); assert.equal(result.body.plan.generated.assessment.scores.K, 9);
     assert.equal(result.body.plan.generated.assessment.scores.V, 1);
     assert.equal(result.body.plan.generated.remainingStudyMinutes, 0);
+    assert.deepEqual(result.body.plan.generated.mastery.snapshot, {});
     const loaded = (await asOwner(request(app).get("/api/study-plan/plans"))).body.plans[0];
     assert.deepEqual(loaded.generated, result.body.plan.generated);
     const revision = loaded.generationRevision;
     const repeat = await generate({ requestKey: "first" }); assert.equal(repeat.body.plan.generationRevision, revision);
+    assert.equal(repeat.body.reused, true);
+    assert.deepEqual(repeat.body.plan.generated, result.body.plan.generated);
     const update = await asOwner(request(app).put(`/api/study-plan/plans/${id}`)).send({ ...daily, availability: [{ date: "2026-10-18", start: "16:00", end: "16:15" }], expectedRevision: revision });
     assert.equal(update.status, 200); assert.equal(update.body.plan.generatedStale, true);
     assert.deepEqual(update.body.plan.generated, loaded.generated);
