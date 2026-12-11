@@ -65,7 +65,7 @@ export function createProgressRouter({ guard = protect, planModel = StudyPlan, r
       await resultModel.findOneAndUpdate(
         { owner: req.user._id, lessonId: graded.studyLessonId, "answers.checkpointId": { $ne: checkpointId } },
         { $push: { answers: answer } },
-        { upsert: true, new: true, runValidators: true }
+        { upsert: true, returnDocument: "after", runValidators: true }
       );
     } catch (error) {
       // The lesson exists and already has this question: the first answer stands.

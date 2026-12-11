@@ -1,5 +1,8 @@
+import path from "node:path";
+import { ApiError } from "../errors/ApiError.js";
 import Material from "../models/Material.js";
 import asyncHandler from "../middleware/asyncHandler.js";
+import { uploadDirectory } from "../middleware/uploadMiddleware.js";
 
 export const uploadMaterial = asyncHandler(async (req, res) => {
   if (!req.file) {
@@ -36,3 +39,22 @@ export const getMaterialById = asyncHandler(async (req, res) => {
 
   res.json({ material });
 });
+
+export function createMaterialDownload({ model = Material, directory = uploadDirectory } = {}) {
+  return asyncHandler(async (req, res, next) => {
+    const { filename } = req.params;
+    const notFound = () => new ApiError(404, "MATERIAL_NOT_FOUND", "المادة المطلوبة غير موجودة");
+    if (filename !== path.posix.basename(filename) || filename !== path.win32.basename(filename)) throw notFound();
+
+    const material = await model.exists({ userId: req.user._id, fileUrl: `/uploads/${filename}` });
+    if (!material) throw notFound();
+
+    res.download(filename, {
+      root: directory,
+      dotfiles: "deny",
+      headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
+    }, (error) => {
+      if (error) next(error.status === 404 ? notFound() : error);
+    });
+  });
+}

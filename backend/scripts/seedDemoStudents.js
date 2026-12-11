@@ -90,7 +90,7 @@ try {
       await Payment.deleteMany({ owner: user._id, key: /^seed-demo-\d{3}$/, demo: true });
     }
     if (user.city !== record.city) await User.updateOne({ _id: user._id }, { $set: { city: record.city } });
-    const workspace = await Workspace.findOneAndUpdate({ ownerId: user._id, type: "PERSONAL" }, { $setOnInsert: { name: `حساب ${user.fullName} الشخصي`, status: "ACTIVE" } }, { upsert: true, new: true });
+    const workspace = await Workspace.findOneAndUpdate({ ownerId: user._id, type: "PERSONAL" }, { $setOnInsert: { name: `حساب ${user.fullName} الشخصي`, status: "ACTIVE" } }, { upsert: true, returnDocument: "after" });
     await Membership.updateOne({ userId: user._id, workspaceId: workspace._id }, { $setOnInsert: { role: "OWNER", status: "ACTIVE" } }, { upsert: true });
     if (record.payment) {
       const { city, ...payment } = record.payment;
