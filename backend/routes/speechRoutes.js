@@ -3,10 +3,16 @@ import { protect } from '../middleware/authMiddleware.js';
 import asyncHandler from '../middleware/asyncHandler.js';
 import multer from 'multer';
 import { ApiError } from '../errors/ApiError.js';
-import { createFishSpeechService as createSpeechService } from '../services/fishSpeechService.js';
+import { createFishSpeechService } from '../services/fishSpeechService.js';
+import { createElevenLabsSpeechService } from '../services/elevenLabsSpeechService.js';
 import { createTranscriptionService, speechCapabilities } from '../services/qwenSpeechService.js';
 
-export function createSpeechRouter({ guard = protect, env = process.env, synthesize = createSpeechService({env}), transcribe = createTranscriptionService({env}) } = {}) {
+export function createSpeechRouter({
+  guard = protect,
+  env = process.env,
+  synthesize = (env.NIPRAS_TTS_PROVIDER === 'elevenlabs' ? createElevenLabsSpeechService : createFishSpeechService)({ env }),
+  transcribe = createTranscriptionService({ env }),
+} = {}) {
   const router = Router(); router.use(guard);
   const usage=new Map();
   const limit=(req,_res,next)=>{

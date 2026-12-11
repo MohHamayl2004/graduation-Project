@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import request from "supertest";
 import { effectiveSubscription, activation, DAY_MS } from "../../shared/subscriptions.js";
 import { analyticsFilters, buildAnalytics, studentsCsv } from "../services/adminAnalytics.js";

@@ -15,7 +15,10 @@
     "test:browser": "node --test tests/browser/*.test.mjs",
     "test:tools": "python -m unittest discover -s tests",
     "build:quality": "vite build --outDir .local/quality-build",
-    "quality": "npm test && npm --prefix backend test && npm run test:tools && npm run build:quality && npm run test:browser"
+    "quality": "npm test && npm --prefix backend test && npm run test:tools && npm run build:quality && npm run test:browser",
+    "load:api": "node scripts/load/api.mjs",
+    "load:browser": "node tests/browser/student-load.mjs",
+    "load:qwen": "node scripts/load/ollama-local.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",

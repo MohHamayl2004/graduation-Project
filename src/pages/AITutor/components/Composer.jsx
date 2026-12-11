@@ -8,11 +8,10 @@ export const MAX_LENGTH = 2000;
 
 // Enter sends, Shift+Enter starts a new line. While an answer is being
 // written the button becomes "stop".
-export default function Composer({ busy, disabled, onSend, onStop, showStarters, text, onTextChange, inputRef }) {
+export default function Composer({ busy, disabled, onSend, onStop, showStarters, text, onTextChange, wrapperRef }) {
   const setText = onTextChange;
   const sent = useRef(false);
-  const localInput = useRef(null);
-  const input = inputRef || localInput;
+  const input = useRef(null);
   const [tooLong, setTooLong] = useState(false);
   const canSend = !busy && !disabled && text.trim().length > 0;
 
@@ -25,7 +24,7 @@ export default function Composer({ busy, disabled, onSend, onStop, showStarters,
   };
 
   return (
-    <div className="chat-composer mx-auto mt-3 w-full max-w-[900px] shrink-0">
+    <div ref={wrapperRef} className="chat-composer mx-auto mt-3 w-full max-w-[900px] shrink-0">
       {showStarters && (
         <details className="chat-starters mb-3 text-sm text-ink-muted"><summary className="min-h-11 cursor-pointer py-2">اقتراحات لبدء السؤال</summary><div className="flex flex-wrap gap-2">
           {STARTER_PROMPTS.map((prompt) => (

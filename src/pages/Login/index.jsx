@@ -37,7 +37,7 @@ export default function Login() {
       const response = await login({ email, password });
       signIn(response);
       setError("");
-      navigate(response.user.role === "admin" ? "/admin" : !response.user.subscription?.canAccess || !response.user.city ? "/subscription" : "/dashboard");
+      navigate(response.user.role === "admin" ? "/admin" : "/dashboard");
     } catch (requestError) {
       setError(requestError.message || t("login.errorInvalid"));
     } finally { setSubmitting(false); }

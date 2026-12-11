@@ -9,11 +9,15 @@ const types = new Set([
   "audio/mpeg",
 ]);
 export function speechCapabilities(env = process.env) {
-  const sttProvider = "qwen";
-  const provider = "fish";
+  const sttProvider = env.NIPRAS_STT_PROVIDER === "elevenlabs" ? "elevenlabs" : "qwen";
+  const provider = env.NIPRAS_TTS_PROVIDER === "elevenlabs" ? "elevenlabs" : "fish";
   return {
-    stt: Boolean(env.QWEN_ASR_URL && env.QWEN_ASR_KEY),
-    tts: Boolean(env.FISH_TTS_BASE_URL),
+    stt: sttProvider === "elevenlabs"
+      ? Boolean(env.ELEVENLABS_API_KEY?.trim())
+      : Boolean(env.QWEN_ASR_URL && env.QWEN_ASR_KEY),
+    tts: provider === "elevenlabs"
+      ? Boolean(env.ELEVENLABS_API_KEY?.trim() && env.ELEVENLABS_VOICE_ID?.trim())
+      : Boolean(env.FISH_TTS_BASE_URL),
     provider,
     sttProvider,
   };
@@ -38,10 +42,13 @@ export function createTranscriptionService({
         "STT_INVALID_AUDIO",
         "Record a supported audio clip of at most 6 MB.",
       );
-    if (!env.QWEN_ASR_URL || !env.QWEN_ASR_KEY)
+    const useElevenLabs = env.NIPRAS_STT_PROVIDER === "elevenlabs";
+    const elevenLabsKey = env.ELEVENLABS_API_KEY?.trim();
+    const unavailableCode = useElevenLabs ? "ELEVENLABS_STT_UNAVAILABLE" : "QWEN_ASR_UNAVAILABLE";
+    if (useElevenLabs ? !elevenLabsKey : !env.QWEN_ASR_URL || !env.QWEN_ASR_KEY)
       throw new ApiError(
         503,
-        "QWEN_ASR_UNAVAILABLE",
+        unavailableCode,
         "Speech recognition is not configured.",
       );
     const timeout = AbortSignal.timeout(60000);
@@ -58,16 +65,29 @@ export function createTranscriptionService({
           "audio/mpeg": "mp3",
         }[type] || "webm"),
     );
-    form.set("language", "Arabic");
-    form.set("model", "qwen3-asr-0.6b");
+    if (useElevenLabs) {
+      form.set("model_id", env.ELEVENLABS_STT_MODEL_ID || "scribe_v2");
+      form.set("timestamps_granularity", "none");
+      form.set("tag_audio_events", "false");
+    } else {
+      form.set("language", "Arabic");
+      form.set("model", "qwen3-asr-0.6b");
+    }
+    const endpoint = useElevenLabs
+      ? "https://api.elevenlabs.io/v1/speech-to-text"
+      : `${env.QWEN_ASR_URL.replace(/\/+$/, "")}/v1/audio/transcriptions`;
+    const headers = useElevenLabs
+      ? { "xi-api-key": elevenLabsKey }
+      : { Authorization: `Bearer ${env.QWEN_ASR_KEY}` };
     let response;
     try {
       response = await fetchImpl(
-        `${env.QWEN_ASR_URL.replace(/\/+$/, "")}/v1/audio/transcriptions`,
+        endpoint,
         {
           method: "POST",
           body: form,
-          headers: { Authorization: `Bearer ${env.QWEN_ASR_KEY}` },
+          headers,
+          redirect: useElevenLabs ? "error" : undefined,
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         },
       );
@@ -116,7 +136,7 @@ export function createTranscriptionService({
       if (error instanceof ApiError) throw error;
       throw new ApiError(
         timeout.aborted ? 504 : 502,
-        "QWEN_ASR_UNAVAILABLE",
+        unavailableCode,
         "Speech recognition is currently unavailable.",
       );
     }
