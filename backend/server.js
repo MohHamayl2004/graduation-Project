@@ -2,6 +2,7 @@ import "./config/dns.js";
 import "./config/env.js";
 import { createApp } from "./app.js";
 import connectDB from "./config/db.js";
+import { localSubscriptionOverrideEnabled } from "./middleware/subscriptionMiddleware.js";
 import { maintainSubscriptions } from "./services/subscriptionMaintenance.js";
 import Payment from "./models/Payment.js";
 import StudyPlan from "./models/StudyPlan.js";
@@ -17,7 +18,8 @@ const startServer = async () => {
   await maintainSubscriptions();
   const maintenance = setInterval(() => maintainSubscriptions().catch((error) => console.error("Subscription maintenance:", error.message)), 60000);
   maintenance.unref();
-  const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  const host = localSubscriptionOverrideEnabled() ? "127.0.0.1" : undefined;
+  const server = app.listen(PORT, host, () => console.log(`Server running on port ${PORT}`));
   server.on("error", (error) => {
     console.error("Server failed to start:", error.message);
     process.exit(1);

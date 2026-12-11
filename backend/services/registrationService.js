@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
 import Membership from "../models/Membership.js";

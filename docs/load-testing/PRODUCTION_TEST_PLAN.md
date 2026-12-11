@@ -1,0 +1,8 @@
+# Staging and real-model test plan
+
+1. Freeze the final application revision and workload scripts. Capture its manifest and preserve the dependency versions, fixture shape, Node settings, concurrency, pacing and thresholds. Rerun the baseline and final snapshot using the same harness and compare stage by stage.
+2. Use a dedicated staging database and synthetic students. Measure a real trusted proxy path for multiple classroom egress addresses. Verify authentication, per-user ownership, quiz writes and recovery. Separate the load generator from the application host.
+3. Increase concurrency only when the previous stage passes 99% valid logins, less than 1% unexpected errors, login p95 under 2 s, and covered normal API p95 under 500 ms. Confirm dashboard readiness under 3 s using defined browser/device and connection profiles. Freeze or step back on integrity failures, process crashes, CPU or memory pressure, or sustained latency violations.
+4. Populate a realistic volume of plans, assessments, books and chat history. Capture query plans, pool wait times, event-loop delay, CPU, memory and network. Run a multi-hour soak with a recovery phase. Check persisted entity counts and memory trend against the baseline.
+5. Provision the original vector assets and embeddings. Exercise genuine Arabic curriculum retrieval and verify cited page identity. For the Qwen test, use an explicitly authorized isolated endpoint through loopback and run the separately provided model script. Capture GPU utilization, VRAM, time to first token, completion, queue wait, cancellation and recovery.
+6. Test streamed video and range handling under representative WAN speeds and round-trip times. Keep release criteria tied to staging evidence.

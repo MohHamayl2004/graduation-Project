@@ -69,6 +69,21 @@ test('real database: immediate signup, saved student profile, discount coupon an
       assert.equal((await request(app).post('/api/auth/signup').send(student)).status, 409);
       assert.equal((await request(app).post('/api/auth/login').send({ ...student, password: 'Incorrect-password' })).status, 401);
     });
+    await t.test('existing bcrypt hashes still authenticate without a password migration', async () => {
+      // Test vector generated using the previous bcryptjs cost-12 implementation.
+      const legacy = '$2a$12$3WvnsMMUU2MWAeWvsoxhz.aVuek4J2Rq/dvwd0ddxk45HEXevKO4O';
+      const { passwordHash } = await User.findById(user._id).select('+passwordHash');
+      try {
+        for (const originalHash of [legacy, '$2y$' + legacy.slice(4)]) {
+          await User.updateOne({ _id: user._id }, { $set: { passwordHash: originalHash } });
+          const response = await request(app).post('/api/auth/login').send({ email: student.email, password: 'Legacy-fixture-compat-7' });
+          assert.equal(response.status, 200);
+          assert.ok(response.body.token);
+        }
+      } finally {
+        await User.updateOne({ _id: user._id }, { $set: { passwordHash } });
+      }
+    });
     await t.test('inactive accounts cannot sign in or use existing tokens', async () => {
       await User.updateOne({ _id: user._id }, { $set: { status: 'INACTIVE' } });
       assert.equal((await request(app).post('/api/auth/login').send(student)).status, 403);
