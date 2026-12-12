@@ -9,7 +9,9 @@ import { allocateNiprasId } from "./niprasIdService.js";
 import { listWorkspaces } from "./workspaceService.js";
 import { DAY_MS, effectiveSubscription } from "../../shared/subscriptions.js";
 
-const transactionUnavailable = (error) => /Transaction numbers are only allowed|replica set|mongos/i.test(error?.message || "");
+// The driver can wrap a standalone server's transaction error as a retryable writes error.
+const transactionUnavailable = (error) =>
+  [error, error?.originalError].some((cause) => /Transaction numbers are only allowed/i.test(cause?.message));
 
 // Mongoose only honours a session when the first argument is an ARRAY:
 // Workspace.create(data, { session }) treats the options object as a second
