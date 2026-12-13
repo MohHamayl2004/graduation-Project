@@ -18,11 +18,7 @@
   .lesson-frame { flex-direction: column; }
   .lesson-avatar { flex-basis: auto; height: 15rem; }
 }
-/* The realistic video teacher fills the stage edge to edge. */
-.lesson-avatar-stage > .video-teacher.is-embedded { border: 0; border-radius: 0; box-shadow: none; }
-/* Whole waist-up teacher, hands included, whatever the panel shape; the side bands match her backdrop. */
-.video-teacher.is-embedded .video-teacher-poster, .video-teacher.is-embedded .video-teacher-clip { object-fit: contain; object-position: 50% 100%; transform: scaleX(-1); }
-/* Mirrored: she sits right of the video, so her pointing hand now points at it. */
+.lesson-avatar-stage > .teacher-avatar.is-embedded { border: 0; border-radius: 0; box-shadow: none; }
 /* The timeline of the lesson's own controls: played part in the brand colour. */
 /* Tall enough to tap (the site keeps inputs 44px on touch screens); the track itself is a thin line in the middle. */
 .lesson-seek { -webkit-appearance: none; appearance: none; height: 32px; min-height: 32px; cursor: pointer; background-color: transparent;

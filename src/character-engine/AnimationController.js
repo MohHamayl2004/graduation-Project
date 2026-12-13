@@ -50,6 +50,7 @@ export class AnimationController {
     else if (state === 'switching_hands') this.teacher.switchHands();
     else if (!['speaking','explaining','pointing'].includes(state)) this.teacher.returnToIdle();
     if (state === 'encouraging') { this.actionReturn = previous === 'encouraging' ? 'idle' : previous || 'idle'; this.gesture = null; this.playGesture('encourage',{side:previousFreeSide,duration:2}); }
+    if (this.rig.calibration.upperBody) return;
     const clip = this.rig.calibration.clips?.[state], action = this.actions[clip];
     if (this.activeAction !== action) {
       this.activeAction?.fadeOut(.35); action?.reset().fadeIn(.35).play(); this.activeAction = action;
@@ -79,6 +80,31 @@ export class AnimationController {
     this.teacher.update(delta, {reducedMotion:this.reducedMotion,busy:Boolean(this.gesture)});
     if (this.contextualEnd !== null && this.contextualEnd !== undefined && this.teacher.clock >= this.contextualEnd) { this.contextualEnd = null; this.setState('speaking'); }
     if (this.state === 'greeting' && this.teacher.getSnapshot().greetingElapsed === null) this.setState(this.greetingReturn || 'idle');
+    if (this.rig.calibration.upperBody) {
+      const clips = this.rig.calibration.clips;
+      const gesture = this.gesture?.name;
+      const name = gesture === 'point' ? clips.pointing
+        : gesture === 'encourage' || this.teacher.getSnapshot().greetingElapsed != null ? clips.encouraging
+        : gesture || (this.speaking && this.state === 'idle') ? clips.explaining : clips[this.state];
+      const action = this.actions[name];
+      if (this.reducedMotion) {
+        this.mixer?.stopAllAction();
+        this.activeAction = null;
+        this.rig.resetPose();
+        return;
+      }
+      if (action && action !== this.activeAction) {
+        this.activeAction?.fadeOut(.2);
+        action.reset().fadeIn(.2).play();
+        this.activeAction = action;
+      }
+      this.mixer?.update(delta);
+      if (this.gesture && action && action.time >= action.getClip().duration - .2) {
+        this.gesture = null;
+        if (this.state === 'encouraging') this.setState(this.actionReturn || 'idle');
+      }
+      return;
+    }
     const teaching = this.getTeachingSnapshot();
     this.mixer?.update(Math.max(0, Math.min(delta || 0, .1)));
     if (this.clipMaskAction !== this.activeAction) {

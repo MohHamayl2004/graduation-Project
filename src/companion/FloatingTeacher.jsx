@@ -13,7 +13,7 @@ import {
   BookOpen,
   Grip,
 } from "lucide-react";
-import VideoTeacher from "../character-engine/VideoTeacher.jsx";
+import TeacherAvatar from "../character-engine/TeacherAvatar.jsx";
 import { mascotConfig } from "../config/mascotConfig.js";
 import { useCompanionVoice } from "./useCompanionVoice.js";
 import {
@@ -73,7 +73,7 @@ export default function FloatingTeacher({ companion }) {
     : Math.min(window.innerHeight, Math.max(60, tutorComposerTop));
   const size = {
     width: Math.min(width, window.innerWidth - 16),
-    // The video teacher is a waist-up portrait (4:5).
+    // The teacher is a waist-up portrait (4:5).
     height: Math.min(width * 1.25 + 42, verticalLimit - 16),
   };
   const dimensions = useRef(size);
@@ -328,7 +328,7 @@ export default function FloatingTeacher({ companion }) {
   if (!eligible)
     return (
       <div className="nipras-companion-offscreen" aria-hidden="true">
-        <VideoTeacher
+        <TeacherAvatar
           ref={character.viewport}
           onReady={character.onReady}
           onFrame={frame}
@@ -365,7 +365,7 @@ export default function FloatingTeacher({ companion }) {
           }}
           aria-label="اسحب المعلم بزر الفأرة الأيسر لتحريكه؛ الزر الأيمن لفتح القائمة"
         >
-          <VideoTeacher
+          <TeacherAvatar
             ref={character.viewport}
             reducedMotion={settings.motion === 0 ? true : undefined}
             className="nipras-companion-canvas"

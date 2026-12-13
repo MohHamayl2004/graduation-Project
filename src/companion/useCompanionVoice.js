@@ -171,11 +171,19 @@ export function useCompanionVoice({
               signal: r.upload.signal,
             },
           );
-          const data = await response.json();
-          if (!response.ok)
-            throw Error(
-              "تعذر تحويل الصوت. تحقق من خدمة الصوت أو اختر التعرف في المتصفح من الإعدادات.",
-            );
+          const data = await response.json().catch(() => null);
+          if (!response.ok) {
+            if (response.status === 401) throw Error("انتهت جلسة الدخول أو أصبحت غير صالحة. سجّل الدخول من جديد ثم جرّب الميكروفون.");
+            if (data?.code === "SUBSCRIPTION_EXPIRED") throw Error("اشتراكك غير نشط. افتح صفحة اشتراكي للتحقق منه.");
+            if (response.status === 429) throw Error("طلبات الصوت كثيرة الآن. انتظر دقيقة ثم حاول مرة أخرى.");
+            if (data?.code === "STT_NO_TEXT" || data?.code === "STT_INVALID_AUDIO") {
+              throw Error("لم نتمكن من قراءة التسجيل. سجّل سؤالًا قصيرًا بصوت واضح ثم جرّب مرة أخرى.");
+            }
+            throw Error(`تعذر تحويل الصوت (رمز الاستجابة ${response.status}). جرّب التعرف في المتصفح من الإعدادات.`);
+          }
+          if (typeof data?.text !== "string" || !data.text.trim()) {
+            throw Error("لم يصل نص من خدمة التعرف الصوتي. أعد تسجيل السؤال.");
+          }
           if (generation === r.generation && typeof data.text === "string") {
             // STT is finished: allow a new push-to-talk to interrupt a long
             // tutor answer instead of locking the microphone until generation ends.

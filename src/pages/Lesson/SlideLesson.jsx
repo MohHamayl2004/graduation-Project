@@ -12,7 +12,7 @@ import PlayerBar from "./PlayerBar";
 import Reveal from "./Reveal";
 import StudentBadge from "../../components/common/StudentBadge";
 import { buildSlides, lesson } from "./slides";
-import { announceNarration } from "../../character-engine/VideoTeacher.jsx";
+import { announceNarration } from "../../character-engine/TeacherAvatar.jsx";
 
 const MODE_ICONS = { BookOpen, LineChart, Volume2, MousePointerClick };
 const EVENT_LABELS = {
@@ -73,17 +73,26 @@ export default function Lesson() {
   useEffect(() => {
     if (!playing) { stopSpeech(); return; }
 
+    let disposed = false, usingFallback = false;
     const advance = () => {
-      if (!playingRef.current) return;
+      if (disposed || !playingRef.current) return;
+      announceNarration(false);
       if (index < slides.length - 1) { setDir("next"); setIndex((i) => i + 1); }
       else setPlaying(false);
     };
 
     const speakFallback = () => {
+      if (disposed || usingFallback) return;
+      usingFallback = true;
+      setUsingTts(true);
+      audioRef.current = null;
+      announceNarration(false);
       if (!("speechSynthesis" in window)) { setPlaying(false); return; }
       const u = new SpeechSynthesisUtterance(slide.speech || "");
       u.lang = "ar-SA";
       u.rate = 0.94;
+      u.onstart = () => { if (!disposed) announceNarration(true); };
+      u.onerror = () => { if (!disposed) setPlaying(false); };
       u.onend = advance;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
@@ -94,19 +103,18 @@ export default function Lesson() {
     if (slide.audio) {
       audio = new Audio(slide.audio);
       audioRef.current = audio;
+      audio.onplaying = () => { if (!disposed && !usingFallback) announceNarration(true, audio); };
+      audio.onwaiting = audio.onpause = () => { if (!disposed && !usingFallback) announceNarration(false); };
       audio.onended = advance;
-      audio.onerror = () => { audioRef.current = null; setUsingTts(true); speakFallback(); };
-      audio.play().then(() => setUsingTts(false)).catch(() => {
-        audioRef.current = null;
-        setUsingTts(true);
-        speakFallback();
-      });
+      audio.onerror = speakFallback;
+      audio.play().then(() => { if (!disposed && !usingFallback) setUsingTts(false); }).catch(speakFallback);
     } else {
-      setUsingTts(true);
       speakFallback();
     }
 
     return () => {
+      disposed = true;
+      announceNarration(false);
       if (audio) { audio.pause(); audio.onended = null; audio.onerror = null; }
       audioRef.current = null;
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -114,10 +122,6 @@ export default function Lesson() {
   }, [playing, index, slide, slides.length]);
 
   useEffect(() => () => stopSpeech(), []);
-
-  // The floating teacher explains with her hands while the lesson narrates.
-  useEffect(() => { announceNarration(playing); }, [playing]);
-  useEffect(() => () => announceNarration(false), []);
 
   useEffect(() => {
     const onKey = (e) => {

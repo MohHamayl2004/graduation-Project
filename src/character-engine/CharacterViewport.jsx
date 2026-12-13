@@ -12,7 +12,7 @@ import { HandPoseController } from './HandPoseController.js';
 // timeScale: run the character's clock faster or slower (the video's playback rate).
 // onAfterFrame: called after the controllers each frame (also while paused), to pose on top of them.
 // settleKey: change it (for example on a seek) to let a paused character take its new pose, then hold it.
-export const CharacterViewport = forwardRef(function CharacterViewport({ avatarId = 'male', state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, timeScale = 1, onAfterFrame, settleKey }, forwardedRef) {
+export const CharacterViewport = forwardRef(function CharacterViewport({ avatarId = 'teacher', state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, timeScale = 1, onAfterFrame, settleKey }, forwardedRef) {
   const host = useRef(null), runtime = useRef(null), props = useRef(null);
   props.current = { state, framing, onReady, onError, onFrame, reducedMotion, outline, paused, timeScale, onAfterFrame };
   useImperativeHandle(forwardedRef, () => ({
@@ -40,6 +40,13 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       props.current.onError?.(reason instanceof Error ? reason : new Error(message));
     };
     const placeCamera = () => {
+      if (current?.rig.calibration.upperBody) {
+        const distance = Math.max(3.55, 2.7 / Math.max(.1, camera.aspect));
+        camera.position.set(0, .85, distance);
+        camera.lookAt(0, .85, 0);
+        camera.updateProjectionMatrix();
+        return;
+      }
       // Interpreter framing: waist up, wide enough that both hands, arms and the face stay in view.
       if (props.current.framing === 'signer') {
         camera.position.set(0, 1.2, Math.max(2.6, 2.05 / Math.max(.3, camera.aspect)));
@@ -74,7 +81,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       try {
         const next = await manager.load(descriptor); if (disposed || !next) return null;
         clearControllers(); current = next; selected = descriptor.id; error = null; loadError = null;
-        scene.add(next.root);
+        scene.add(next.root); placeCamera();
         silhouette.syncCharacter(next.root);
         controllers = { rig: next.rig, animation: new AnimationController(next.rig, { clips: next.animations, root: next.scene }), ik: new IKController(next.rig), face: new FaceController(next.rig), hands:new HandPoseController(next.rig) };
         controllers.animation.setState(props.current.state); runtime.current.controllers = controllers;
@@ -84,6 +91,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
     };
     const pointAtElement = (target, side = 'right') => {
       if (!target || !controllers) return false;
+      if (controllers.rig.calibration.upperBody) return controllers.animation.playGesture('point', { side });
       const rect = target.getBoundingClientRect(), bounds = element.getBoundingClientRect();
       // DOM targets can sit outside the canvas (for example in the book).
       const x = ((rect.left + rect.width / 2 - bounds.left) / Math.max(1, bounds.width)) * 2 - 1;
@@ -110,7 +118,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       const contextLost = event => { event.preventDefault(); fail(new Error('WebGL context lost')); };
-      renderer.domElement.addEventListener('webglcontextlost', contextLost); element.appendChild(renderer.domElement);
+      renderer.domElement.addEventListener('webglcontextlost', contextLost); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%'; element.appendChild(renderer.domElement);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x84948a, 2.5));
       const light = new THREE.DirectionalLight(0xfff1df, 3); light.position.set(2, 3, 4); scene.add(light);
       observer = new ResizeObserver(resize); observer.observe(element);
@@ -129,12 +137,24 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
         if (!reduced && !freeze) elapsed += frameDelta || delta;
         try {
           if (controllers && !freeze) {
-            controllers.rig.resetPose(); controllers.animation.reducedMotion = reduced; controllers.face.reducedMotion = reduced;
-            props.current.onFrame?.(frameDelta, elapsed);
-            controllers.animation.update(frameDelta, elapsed); controllers.ik.update(frameDelta); controllers.hands.update(controllers.animation.getTeachingSnapshot()); controllers.face.update(frameDelta, elapsed);
+            // The teacher's clips key the complete skeleton. Resetting it between
+            // mixer updates would erase tracks whose sampled values haven't changed.
+            const nativePose = controllers.rig.calibration.upperBody;
+            if (!nativePose) controllers.rig.resetPose();
+            controllers.animation.reducedMotion = reduced;
+            controllers.face.reducedMotion = reduced;
+            props.current.onFrame?.(frameDelta, elapsed, controllers);
+            controllers.animation.update(frameDelta, elapsed);
+            if (!nativePose) {
+              controllers.ik.update(frameDelta);
+              controllers.hands.update(controllers.animation.getTeachingSnapshot());
+            }
+            controllers.face.update(frameDelta, elapsed);
+            const mode = controllers.face.getSpeechDiagnostics().mode;
+            if (element.dataset.speech !== mode) element.dataset.speech = mode;
           }
           if (controllers) props.current.onAfterFrame?.(controllers);
-          silhouette.setEnabled(props.current.outline);
+          silhouette.setEnabled(props.current.outline && !current?.rig.calibration.upperBody);
           silhouette.render(renderer, scene, camera);
         } catch (reason) { fail(reason); }
       };

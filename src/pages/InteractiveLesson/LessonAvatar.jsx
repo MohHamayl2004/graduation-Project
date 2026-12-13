@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import VideoTeacher from "../../character-engine/VideoTeacher.jsx";
+import TeacherAvatar from "../../character-engine/TeacherAvatar.jsx";
 import { avatarAction, cueAt } from "./avatarTimeline";
 import { TEACHER_EVENT } from "./components/CheckpointCard";
 
@@ -43,14 +43,17 @@ export default function LessonAvatar({ videoRef, cues }) {
 
   // She talks for the whole of every spoken sentence, on the video's clock.
   const onFrame = () => {
-    const video = videoRef.current, face = character.current?.getControllers()?.face;
-    if (!video || !face) return;
-    face.setSpeech({ playing: !video.paused && !video.ended && cueAt(cues, video.currentTime) >= 0 });
+    const video = videoRef.current;
+    if (!video) return;
+    return {
+      playing: !video.paused && !video.ended && !video.seeking && video.readyState >= 3 && cueAt(cues, video.currentTime) >= 0,
+      media: video
+    };
   };
 
   return <div className="lesson-avatar" data-playing={clock.playing || undefined}>
     <div className="lesson-avatar-stage">
-      <VideoTeacher ref={character} className="is-embedded" onFrame={onFrame} label="المعلّمة تشرح الدرس" />
+      <TeacherAvatar ref={character} className="is-embedded" onFrame={onFrame} label="المعلّمة تشرح الدرس" />
     </div>
   </div>;
 }

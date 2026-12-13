@@ -132,6 +132,21 @@ for (const [name, session, expected] of [
   });
 }
 
+test("recorded Arabic narration activates the 3D teacher speech and stops on pause", async () => {
+  await journey("teacher-lips", { session: "student" }, async (page) => {
+    await page.goto(origin + "/lesson-slides");
+    const teacher = page.locator(".nipras-companion .teacher-avatar [data-status='ready']");
+    await teacher.waitFor({ timeout: 8000 });
+    await page.getByRole("button", { name: "تشغيل", exact: true }).click();
+    assert.equal(await teacher.locator("canvas").count(), 1);
+    const speaking = page.locator(".nipras-companion [data-speech='audio-amplitude']");
+    await speaking.waitFor({ timeout: 8000 });
+    await teacher.screenshot({ path: join(output, "teacher-speaking.png") });
+    await page.getByRole("button", { name: "إيقاف", exact: true }).click();
+    await page.locator(".nipras-companion [data-speech='idle']").waitFor({ timeout: 4000 });
+  });
+});
+
 test("the lesson surfaces an unavailable YouTube script", async () => {
   await journey("youtube-unavailable", { session: "student" }, async (page) => {
     await page.goto(origin + "/interactive/demo");
