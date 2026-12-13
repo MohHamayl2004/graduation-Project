@@ -1,4 +1,5 @@
 import { normalizeGesture } from './gestureContract.js';
+import { speechMeter } from './speechMeter.js';
 // Speech state follows media playback, never the arrival of chatbot text.
 const audioSources = new WeakMap();
 export class TutorIntegration {
@@ -63,9 +64,10 @@ export class TutorIntegration {
       if (existing && existing.context !== context) return false;
       const source = existing?.source || context.createMediaElementSource(this.audio);
       audioSources.set(this.audio, { source, context });
-      const analyser = context.createAnalyser(); analyser.fftSize = 256;
+      const analyser = context.createAnalyser();
+      this.measure = speechMeter(analyser);
       source.connect(analyser); analyser.connect(context.destination);
-      this.analysis = { source, context }; this.analyser = analyser; this.samples = new Uint8Array(analyser.fftSize);
+      this.analysis = { source, context }; this.analyser = analyser;
       context.resume?.().catch(() => {});
       return true;
     } catch { return false; }
@@ -75,13 +77,14 @@ export class TutorIntegration {
     if (this.disposed) return;
     // Media events own body transitions. Do not overwrite contextual gestures
     // with speaking on every rendered frame.
-    let energy = 0;
-    if (this.playing && this.analyser) {
-      this.analyser.getByteTimeDomainData(this.samples);
-      energy = Math.min(1, Math.sqrt(this.samples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / this.samples.length) * 5);
-    }
+    const measured = this.playing && this.analyser && this.analysis.context.state === 'running'
+      ? this.measure() : null;
     const cue = this.playing && this.cues.find(item => this.audio.currentTime >= item.start && this.audio.currentTime < item.end);
-    this.getControllers()?.face?.setSpeech({ playing: this.playing, energy, visemes: cue?.visemes || null, playbackTime: Number.isFinite(this.audio?.currentTime) ? this.audio.currentTime : 0, timingData: this.cues });
+    this.getControllers()?.face?.setSpeech({
+      playing: this.playing, energy: measured?.energy ?? 0, rounding: measured?.rounding ?? 0,
+      measured: Boolean(measured), visemes: cue?.visemes || null,
+      playbackTime: Number.isFinite(this.audio?.currentTime) ? this.audio.currentTime : 0, timingData: this.cues
+    });
   }
 
   getSpeechSnapshot() {
@@ -155,7 +158,7 @@ export class TutorIntegration {
     this.listeners.splice(0).forEach(remove => remove());
     this.audio?.pause();
     this.analysis?.source.disconnect(); this.analyser?.disconnect();
-    this.analysis = null; this.analyser = null; this.samples = null;
+    this.analysis = null; this.analyser = null; this.measure = null;
     this.audio = null; this.cues = []; this.playing = false; this.durationSeconds = null;
     this.getControllers()?.face?.setSpeech({ playing: false, energy: 0, visemes: null });
     this.getControllers()?.animation?.setState(this.phase === 'streaming' ? 'thinking' : 'idle');

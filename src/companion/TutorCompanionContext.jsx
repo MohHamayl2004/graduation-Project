@@ -46,7 +46,7 @@ export function TutorCompanionProvider({ children }) {
   const [tutorComposerTop, setTutorComposerTop] = useState(null);
   const eligible =
     Boolean(auth?.user) &&
-    /^\/(ai-tutor|dashboard|lectures|lesson|interactive|math-unit|study-plan|progress|quizzes|analysis)(\/|$)/.test(
+    /^\/(ai-tutor|dashboard|lectures|lesson|lesson-slides|interactive|math-unit|study-plan|progress|quizzes|analysis)(\/|$)/.test(
       location.pathname,
     );
   const loaded = useRef(false);

@@ -35,14 +35,19 @@ async function* dataLines(body) {
 // Explicit direct-model mode: preserve the tutor v1 transport and ownership layer,
 // while making no claim of textbook retrieval or symbolic verification.
 export async function openQwenTutorStream({ question, history = [], signal, config, fetchImpl = globalThis.fetch }) {
-  const tunnel = config?.localTunnel && ['127.0.0.1', '[::1]'].includes(new URL(config.url).hostname);
+  const gemini = config?.provider === 'gemini';
+  const tunnel = !gemini && config?.localTunnel && ['127.0.0.1', '[::1]'].includes(new URL(config.url).hostname);
   if (!config?.key && !tunnel) throw new ApiError(503, 'AI_MISCONFIGURED', 'المعلم الذكي غير معد على الخادم.');
   const started = Date.now(); let response;
   try {
-    response = await fetchImpl(`${config.url.replace(/\/+$/, '')}/v1/chat/completions`, {
+    const endpoint = gemini
+      ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+      : `${config.url.replace(/\/+$/, '')}/v1/chat/completions`;
+    response = await fetchImpl(endpoint, {
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', ...(!tunnel && { Authorization: `Bearer ${config.key}` }) },
-      body: JSON.stringify({ model: config.model || 'qwen3.5-9b', messages: messagesFor(question, history), response_format: tutorResponseFormat, stream: true, max_tokens: 640, temperature: .7, top_p: .8, ...(tunnel && { reasoning_effort:'none' }), chat_template_kwargs: { enable_thinking: false } }),
+      ...(gemini && { redirect: 'error' }),
+      body: JSON.stringify({ model: config.model || 'qwen3.5-9b', messages: messagesFor(question, history), response_format: tutorResponseFormat, stream: true, max_tokens: 640, temperature: .7, top_p: .8, ...(tunnel && { reasoning_effort:'none' }), ...(gemini ? { reasoning_effort: 'none' } : { chat_template_kwargs: { enable_thinking: false } }) }),
     });
   } catch (error) { if (signal?.aborted) throw error; throw unavailable(); }
   if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
