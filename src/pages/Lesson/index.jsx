@@ -1,3 +1,4 @@
+import FinishLesson from "./FinishLesson";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
@@ -74,7 +75,7 @@ function BookReader({ book }) {
         {reference.activityId && <aside className="book-activity-panel"><SecantActivity key={reference.activityId} showExercise={reference.activityId === 'example-1-rate'} completed={progress?.completedActivities?.includes('example-1-rate')} onAttempt={answer => persist(() => saveBookAttempt(auth.token, book.id, 'example-1-rate', answer))} onAsk={ask} /></aside>}
       </div>
       {book.id !== '1-1' && <p className="book-pending">الأنشطة التفاعلية لهذا الدرس قيد الإعداد؛ يمكنك قراءة الكتاب الآن.</p>}
-      <div className="book-footer"><button type="button" onClick={() => go(page - 1)} disabled={page === 1}>الصفحة السابقة</button><button type="button" onClick={() => go(page + 1)} disabled={page === book.pageCount}>الصفحة التالية</button></div>
+      {page===book.pageCount&&<FinishLesson code={book.id}/>}<div className="book-footer"><button type="button" onClick={() => go(page - 1)} disabled={page === 1}>الصفحة السابقة</button><button type="button" onClick={() => go(page + 1)} disabled={page === book.pageCount}>الصفحة التالية</button></div>
     </main>
   </div>;
 }

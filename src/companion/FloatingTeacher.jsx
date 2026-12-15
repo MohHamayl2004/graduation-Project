@@ -25,12 +25,12 @@ import {
 import "./companion.css";
 import { canTeacherNavigate, TEACHER_LESSONS_ROUTE } from "./teacherPolicy.js";
 
-const positionKey = "nipras.companion.position.v1";
+
 const viewport = () => ({
   width: window.innerWidth,
   height: window.innerHeight,
 });
-function initialPosition() {
+function initialPosition(positionKey) {
   try {
     const value = JSON.parse(localStorage.getItem(positionKey));
     if (value && Number.isFinite(value.x) && Number.isFinite(value.y))
@@ -40,6 +40,7 @@ function initialPosition() {
 }
 export default function FloatingTeacher({ companion }) {
   const {
+    positionKey,
     chat,
     character,
     settings,
@@ -54,7 +55,7 @@ export default function FloatingTeacher({ companion }) {
     host = useRef(null),
     panel = useRef(null),
     drag = useRef(null),
-    preferredPosition = useRef(initialPosition()),
+    preferredPosition = useRef(initialPosition(positionKey)),
     position = useRef(preferredPosition.current);
   const [menu, setMenu] = useState(false),
     [showSettings, setShowSettings] = useState(false),

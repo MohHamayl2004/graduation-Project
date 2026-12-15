@@ -1,3 +1,4 @@
+import {appendAttempts} from "../services/appendAttempts.js";
 import { Router } from "express";
 import { protect } from "../middleware/authMiddleware.js";
 import asyncHandler from "../middleware/asyncHandler.js";
@@ -107,13 +108,7 @@ export function createMathUnitRouter({
           ? { $addToSet: { completedActivities: activityId } }
           : {}),
       };
-      const progress = await model
-        .findOneAndUpdate(scope(req.user._id, req.params.code), update, {
-          upsert: true,
-          returnDocument: "after",
-          setDefaultsOnInsert: true,
-        })
-        .lean();
+      const progress=await appendAttempts(model,scope(req.user._id,req.params.code),update,req.body.eventId);
       res.json({ ...result, progress });
     }),
   );
@@ -156,8 +151,7 @@ export function createMathUnitRouter({
       });
       const score = results.filter((r) => r.correct).length,
         total = results.length;
-      const progress = await model
-        .findOneAndUpdate(
+      const progress = await appendAttempts(model,
           scope(req.user._id, "assessment"),
           {
             $set: { lastPage: score },
@@ -173,9 +167,7 @@ export function createMathUnitRouter({
               },
             },
           },
-          { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-        )
-        .lean();
+          req.body.eventId);
       res.json({
         score,
         total,

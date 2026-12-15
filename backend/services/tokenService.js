@@ -4,13 +4,13 @@ import { hkdfSync } from "node:crypto";
 
 const encryptionKey = () => new Uint8Array(hkdfSync("sha256", process.env.JWT_SECRET, "nipras-session-v1", "jwe-encryption", 32));
 
-export const signToken = async (userId, role = "student", niprasId) => {
+export const signToken = async (userId, role = "student", niprasId, version = 0) => {
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is required");
   }
 
   if (!["student", "admin"].includes(role)) throw new Error("Unsupported account role");
-  const signed = jwt.sign({ sub: String(userId), role, ...(niprasId ? { niprasId } : {}) }, process.env.JWT_SECRET, {
+  const signed = jwt.sign({ version, sub: String(userId), role, ...(niprasId ? { niprasId } : {}) }, process.env.JWT_SECRET, {
     algorithm: "HS256",
     expiresIn: process.env.JWT_EXPIRES_IN || "7d"
   });

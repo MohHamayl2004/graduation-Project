@@ -139,8 +139,8 @@ export default function NiprasMascotMenu({ enabled = true, onNavigate, onOpenCha
     <div ref={menuRef} id={menuId} popover="auto" role="menu" aria-label="إجراءات الحساب" dir="rtl" className="nipras-account-menu" onKeyDown={onMenuKeyDown}>
       <button type="button" role="menuitem" tabIndex={-1} disabled={photoBusy} onClick={()=>{close();picker.current?.click();}}><Camera size={18}/><span>اختيار صورة شخصية</span></button>
       {auth.user?.avatarUrl&&<button type="button" role="menuitem" tabIndex={-1} disabled={photoBusy} onClick={()=>{close();savePhoto(null);}}><Trash2 size={18}/><span>إزالة الصورة الشخصية</span></button>}
-      <button type="button" role="menuitem" tabIndex={-1} onClick={() => goTo("/subscription")}><CreditCard size={18} aria-hidden="true" /><span>الاشتراكات</span></button>
-      <button type="button" role="menuitem" tabIndex={-1} disabled aria-disabled="true"><Settings size={18} aria-hidden="true" /><span>الإعدادات</span><small>قريبًا</small></button>
+      <button type="button" role="menuitem" tabIndex={-1} disabled aria-disabled="true"><CreditCard size={18} aria-hidden="true" /><span>الاشتراكات</span><small>قريبًا</small></button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={() => goTo("/settings")}><Settings size={18} aria-hidden="true" /><span>الإعدادات</span></button>
       <button type="button" role="menuitem" tabIndex={-1} onClick={() => goTo("/", true)}><LogOut size={18} aria-hidden="true" /><span>تسجيل الخروج</span></button>
     </div>
   </div>;

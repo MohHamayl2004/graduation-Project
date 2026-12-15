@@ -1,3 +1,4 @@
+import {eventId} from "../../services/eventId";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { saveQuizResult } from "../../services/progressService";
@@ -65,7 +66,7 @@ export default function QuizPlayer({ quiz }) {
   useEffect(() => {
     if (sent.current || !auth?.token || Object.keys(results).length < quiz.questions.length) return;
     sent.current = true;
-    saveQuizResult(auth.token, quiz.id, Object.fromEntries(Object.entries(results).map(([id, r]) => [id, r.key])))
+    saveQuizResult(auth.token, quiz.id, Object.fromEntries(Object.entries(results).map(([id, r]) => [id, r.key])), eventId())
       .then(() => setSaved("saved")).catch(() => setSaved("failed"));
   }, [results, auth?.token, quiz]);
   const q = quiz.questions[index];

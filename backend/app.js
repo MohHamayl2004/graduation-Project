@@ -1,3 +1,4 @@
+import learningRoutes from "./routes/learningRoutes.js";
 import cors from "cors";
 import express from "express";
 import { errorHandler, notFound } from "./middleware/errorMiddleware.js";
@@ -27,6 +28,7 @@ export function corsOptions(env = process.env) {
 
 export function createApp() {
   const app = express();
+  app.use((_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
   app.use(cors(corsOptions()));
   app.use(express.json());
   app.get("/uploads/:filename", ...featureAccess, createMaterialDownload());
@@ -40,6 +42,7 @@ export function createApp() {
   app.use("/api/tutor/speech", ...featureAccess, speechRoutes);
   app.use("/api/tutor", ...featureAccess, tutorRoutes);
   app.use("/api/study-plan", ...featureAccess, studyPlanRoutes);
+  app.use("/api/learning", ...featureAccess, learningRoutes);
   app.use("/api/progress", ...featureAccess, progressRoutes);
   app.use("/api/lesson-books", ...featureAccess, lessonBooksRoutes);
   app.use('/api/math-unit', ...featureAccess, mathUnitRoutes);

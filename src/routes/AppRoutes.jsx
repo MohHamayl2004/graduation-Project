@@ -1,3 +1,4 @@
+import Settings from "../pages/Settings";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import Landing from "../pages/Landing";
@@ -16,7 +17,7 @@ const AITutor = lazy(() => import("../pages/AITutor"));
 const Lesson = lazy(() => import("../pages/Lesson"));
 const SlideLesson = lazy(() => import("../pages/Lesson/SlideLesson"));
 const InteractiveLesson = lazy(() => import("../pages/InteractiveLesson"));
-const Subscription = lazy(() => import("../pages/Subscription"));
+function Exit(){const {signOut}=useAuth();return <button onClick={signOut}>تسجيل الخروج</button>}
 const MathUnit = lazy(() => import('../pages/MathUnit'));
 const Admin = lazy(() => import("../pages/Admin"));
 const Coupons = lazy(() => import("../pages/Admin/Coupons"));
@@ -40,11 +41,11 @@ export default function AppRoutes() {
       <Route path="/" element={<PublicHome />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
-      <Route path="/subscription" element={<ProtectedRoute allowExpired><Suspense fallback={loadingPage}><Subscription /></Suspense></ProtectedRoute>} />
-      <Route path="/subscription/checkout" element={<ProtectedRoute allowExpired><Suspense fallback={loadingPage}><Subscription /></Suspense></ProtectedRoute>} />
+      <Route path="/subscription/*" element={<ProtectedRoute allowExpired><main className="p-10 text-center"><h1>اشتراكي · قريبًا</h1><a href={import.meta.env.BASE_URL}>الرئيسية</a> · <Exit /></main></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute adminOnly><Suspense fallback={loadingPage}><Admin /></Suspense></ProtectedRoute>} />
       <Route path="/admin/coupons" element={<ProtectedRoute adminOnly><Suspense fallback={loadingPage}><Coupons /></Suspense></ProtectedRoute>} />
       <Route path="/analysis" element={privatePage(<Analysis />)} />
+      <Route path="/settings" element={privatePage(<Settings/>)} />
       <Route path="/dashboard" element={privatePage(<Dashboard />)} />
       <Route path="/lectures" element={privatePage(<Lectures />)} />
       <Route path="/lectures/videos/:id" element={privatePage(<LessonVideoPage />)} />
