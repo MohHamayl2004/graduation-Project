@@ -10,7 +10,7 @@ import { deleteStudent } from "./deleteStudent.js";
 export const demoPaymentsEnabled = () => process.env.NODE_ENV !== "production" && process.env.DEMO_PAYMENTS_ENABLED !== "false";
 export const userDto = (user) => {
   const data = user.toObject ? user.toObject() : { ...user };
-  delete data.passwordHash; delete data.__v;
+  data.provider=data.googleId?"google":"password"; delete data.googleId; delete data.passwordHash; delete data.__v;
   return { ...data, role: data.role || "student", city: data.city || null, subscription: effectiveSubscription(user) };
 };
 export async function quoteFor(user, tier, code) {

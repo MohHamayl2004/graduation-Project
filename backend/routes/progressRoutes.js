@@ -82,8 +82,15 @@ export function createProgressRouter({ guard = protect, planModel = StudyPlan, r
     if (!id(quizId)) throw new ApiError(400, "VALIDATION_ERROR", "الاختبار غير صالح");
     const graded = gradeQuiz(quizBank, quizId, answers);
     if (!graded) throw new ApiError(400, "VALIDATION_ERROR", "أجب عن كل الأسئلة بخيارات صحيحة");
-    const saved = await quizModel.create({ owner: req.user._id, quizId, studyLessonId: graded.quiz.studyLessonId, answers: graded.answers, correct: graded.correct, total: graded.total, score: graded.score });
-    res.status(201).json({ id: String(saved._id), correct: graded.correct, total: graded.total, score: graded.score });
+    const record = { owner: req.user._id, quizId, studyLessonId: graded.quiz.studyLessonId, answers: graded.answers, correct: graded.correct, total: graded.total, score: graded.score };
+    const key = req.body.attemptKey;
+    if (key !== undefined && !id(key)) throw new ApiError(400,"INVALID_KEY","معرّف المحاولة غير صالح");
+    const saved = key ? await quizModel.findOneAndUpdate({owner:req.user._id,attemptKey:key},
+      {$setOnInsert:record},{upsert:true,returnDocument:"after"}) : await quizModel.create(record);
+    if (key && (saved.quizId!==quizId || saved.answers.some(a=>answers[a.questionId]!==a.choice)))
+      throw new ApiError(409,"ATTEMPT_CONFLICT","حُفظت محاولة مختلفة بهذا المعرّف");
+    const result=key?saved:graded;
+    res.status(201).json({ id: String(saved._id), correct: result.correct, total: result.total, score: result.score });
   }));
 
   router.get("/mastery", asyncHandler(async (req, res) => {

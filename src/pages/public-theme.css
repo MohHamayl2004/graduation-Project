@@ -50,3 +50,5 @@
 .login-shell .login-book-page-right i, .login-shell .login-graph span { background: #22c96b; }
 .login-shell .login-graph, .login-shell .login-graph:after { border-color: #16733e; }
 .login-shell .login-brand-chips span { background: #064c3baa; }
+
+.school-brand img{filter:brightness(0) saturate(100%) invert(30%) sepia(35%) saturate(1138%) hue-rotate(116deg)}

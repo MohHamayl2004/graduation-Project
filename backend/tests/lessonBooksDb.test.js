@@ -18,7 +18,8 @@ test('authenticated book position and verified activity persist in a real isolat
     const app = createApp();
     const auth = req => req.auth(token, { type: 'bearer' });
     assert.equal((await auth(request(app).put('/api/lesson-books/1-1/progress')).send({ page: 2 })).status, 200);
-    const attempt = await auth(request(app).post('/api/lesson-books/1-1/attempts')).send({ activityId: 'example-1-rate', answer: '−٢' });
+    const attempt = await auth(request(app).post('/api/lesson-books/1-1/attempts')).send({ activityId: 'example-1-rate', answer: '−٢',eventId:'retry' });
+    await auth(request(app).post('/api/lesson-books/1-1/attempts')).send({activityId:'example-1-rate',answer:'−٢',eventId:'retry'}).expect(200);
     assert.equal(attempt.status, 200); assert.equal(attempt.body.correct, true);
     await disconnectTestDatabase();
     await connectTestDatabase();
@@ -26,6 +27,7 @@ test('authenticated book position and verified activity persist in a real isolat
     assert.equal(restored.status, 200);
     assert.equal(restored.body.progress.lastPage, 2);
     assert.deepEqual(restored.body.progress.completedActivities, ['example-1-rate']);
+    assert.equal(restored.body.progress.attempts.length,1);
     assert.equal(restored.body.progress.attempts.at(-1).correct, true);
   } finally {
     if (mongoose.connection.readyState === 1) {

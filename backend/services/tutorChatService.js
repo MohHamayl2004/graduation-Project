@@ -1,3 +1,4 @@
+import {bookTutorQuestion} from "../../shared/lessonBook.js";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
 import AIChat from "../models/AIChat.js";
@@ -51,7 +52,8 @@ export function historyFor(chat) {
 
 export async function addUserMessage(chat, content) {
   const isFirst = !chat.messages.some((m) => m.role === "user");
-  chat.messages.push({ role: "user", content });
+  const linked=[1,2].some(page=>bookTutorQuestion("1-1",page)===content);
+  chat.messages.push({role:"user",content,...(linked?{studyLessonId:"math-u1-l1"}:{})});
   if (isFirst) chat.title = content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH).trim()}…` : content;
   await chat.save();
   return chat.messages[chat.messages.length - 1];

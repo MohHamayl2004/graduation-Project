@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema(
     niprasId: { type: String, trim: true, uppercase: true, immutable: true, sparse: true, unique: true, match: [/^NIP-\d{7}$/, "Invalid NIPRAS ID"] },
     status: { type: String, enum: ["ACTIVE", "INACTIVE"], default: "ACTIVE" },
     role: { type: String, enum: ["student", "admin"], default: "student", index: true },
+    googleId: { type: String, unique: true, sparse: true },
+    nameAvailableAt: Date, nameChangedAt: Date, sessionVersion: Number, verifiedAt: Date,
     city: { type: String, trim: true },
     blockReason: String,
     subscription: { type: subscriptionSchema, default: undefined },
@@ -69,6 +71,8 @@ const userSchema = new mongoose.Schema(
 userSchema.set("toJSON", {
   transform: (_doc, ret) => {
     delete ret.passwordHash;
+    ret.provider = ret.googleId ? "google" : "password";
+    delete ret.googleId;
     delete ret.__v;
     return ret;
   }

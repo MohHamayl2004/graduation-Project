@@ -1,3 +1,7 @@
+import {Bell,Settings} from "lucide-react";
+import {useState} from "react";
+import {accuracy} from "../../hooks/useLearning";
+import {nextSession as upcoming} from "../../../shared/learningMap";
 import { ArrowLeft, ArrowUpLeft, BookOpen, CalendarDays, Clock3, FileText, MessageCircle, RefreshCw } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import Sidebar from "../../components/layout/Sidebar";
@@ -7,7 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useDashboard } from "../../hooks/useDashboard";
 import { materialStatusLabel } from "../../services/materialStatus.js";
 import { streamLabel } from "../../../shared/academicStreams";
-import { dashboardSchedule, STUDY_TIME_ZONE, planUrl, chatUrl } from "./dashboardModel.js";
+import { STUDY_TIME_ZONE, chatUrl } from "./dashboardModel.js";
 import "./dashboard.css";
 
 const number = (value) => value.toLocaleString("ar-PS");
@@ -28,22 +32,13 @@ function ResourceContent({ resource, onRetry, empty, children }) {
 }
 
 function NextAction({ resource, schedule, onRefresh, navigate }) {
-  const { nextSession, todayPlan, weeklyPlan, staleToday } = schedule;
-  let eyebrow = "خطوتك التالية", title = "يومك الدراسي يبدأ بخطة.", detail = "اختَر دروسك ووقتك، ورتّب يومًا يناسبك.", action = "جهّز خطتك الدراسية", path = "/study-plan";
-  if (todayPlan) {
-    title = nextSession ? nextSession.lessonTitle : "خطتك لليوم محفوظة.";
-    eyebrow = nextSession ? nextSession.start <= schedule.clock ? "جلسة مجدولة الآن" : "جلستك القادمة" : "راجع جدولك";
-    detail = nextSession ? `${nextSession.subjectTitle} · ${nextSession.minutes} دقيقة مخصصة في الخطة` : "راجع جلسات اليوم وأوقاتها. مرور الموعد لا يعني إتمام الدراسة.";
-    action = "افتح الجلسة في خطتك"; path = planUrl(todayPlan._id);
-  } else if (weeklyPlan) {
-    title = "من خطة الأسبوع إلى يومك.";
-    detail = "لديك دروس موزّعة لهذا اليوم. حدّد وقتك لتجهيز جدول يومي.";
-    action = "جهّز يومك من خطة الأسبوع"; path = planUrl(weeklyPlan._id);
-  } else if (staleToday) {
-    title = "حدّث خطتك قبل أن تبدأ.";
-    detail = "تغيّرت اختياراتك. أعد توليد خطة اليوم لتظهر جلساتك الحالية.";
-    action = "راجع اختيارات اليوم";
-  }
+  const {nextSession}=schedule;
+  const plan=resource.data[0]?.summary?.plan;
+  const eyebrow="خطوتك التالية";
+  let title=nextSession?.label || (plan?"راجع أسبوعك":"يومك الدراسي يبدأ بخطة.");
+  let detail=nextSession ? [nextSession.subject,nextSession.unit,nextSession.day,nextSession.date].join(" · ") : plan?"لا توجد جلسة قادمة في الأسبوع المعتمد.":"اختَر دروسك ووقتك، ورتّب يومًا يناسبك.";
+  const action=nextSession?.path?"افتح الدرس":plan?"راجع خطتك الدراسية":"جهّز خطتك الدراسية";
+  const path=nextSession?.path||"/study-plan";
   if (resource.loading) { title = "نحضّر مساحة دراستك."; detail = "جارٍ تحميل خططك المحفوظة."; }
   if (resource.error) { title = "خطتك لم تُحمّل بعد."; detail = "أعد المحاولة لاستعادة جدولك. ما زال بإمكانك فتح الخطط مباشرة."; }
   return <section className="dashboard-next" aria-labelledby="next-action-title">
@@ -65,10 +60,12 @@ function NextAction({ resource, schedule, onRefresh, navigate }) {
 export function DashboardScreen({ user, resources, now, onRefresh }) {
   const navigate = useNavigate();
   const { plans, materials, chats } = resources;
-  const schedule = dashboardSchedule(plans.data, now);
+  const [open,setOpen]=useState(false);
+  const summary=plans.data[0]?.summary;
+  const schedule={nextSession:summary&&upcoming(summary.plan,summary.done,now)};
   const recentMaterials = newest(materials.data, "uploadedAt").slice(0, 3);
   const recentChats = newest(chats.data, "updatedAt").slice(0, 3);
-  const recentPlans = newest(plans.data, "updatedAt").slice(0, 3);
+
   const dateLabel = now.toLocaleDateString("ar-PS", { weekday: "long", day: "numeric", month: "long", timeZone: STUDY_TIME_ZONE });
   const busy = Object.values(resources).some((resource) => resource.loading);
 
@@ -78,6 +75,15 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="dashboard-topbar">
           <span className="dashboard-topbar-label">مساحتك الدراسية <span>/ الصفحة الرئيسية</span></span>
+          <div className="relative flex items-center gap-4">
+            <button aria-label="الإشعارات" aria-expanded={open} onClick={()=>setOpen(!open)}><Bell/></button>
+            <Link aria-label="الإعدادات" to="/settings"><Settings/></Link>
+            {open&&<section className="absolute left-0 top-full z-30 mt-3 w-60 rounded-2xl bg-white p-4 shadow-xl">
+              {plans.error?"تعذر جلب الإشعارات":!summary?"تحميل…":!summary.reviews.length&&!schedule.nextSession?"لا إشعارات حاليًا":<>
+              {schedule.nextSession&&<Link to="/study-plan">جلسة {schedule.nextSession.label} · {schedule.nextSession.day} {schedule.nextSession.start}</Link>}
+              {summary.reviews.map(l=><p key={l.id}>راجع {l.label}</p>)}</>}
+            </section>}
+          </div>
         </header>
         <main className="dashboard-scroll" id="dashboard-main">
           <div className="dashboard-content">
@@ -91,21 +97,9 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
 
             <div className="dashboard-columns">
               <div className="dashboard-primary-column">
-                <section className="dashboard-agenda" aria-labelledby="today-title">
-                  <div className="dashboard-section-heading"><div><span className="dashboard-eyebrow">رتّب وقتك</span><h2 id="today-title">على جدول اليوم</h2></div><Link to={schedule.todayPlan ? planUrl(schedule.todayPlan._id) : "/study-plan"} className="dashboard-text-link">كل الخطط <ArrowUpLeft size={16} aria-hidden="true" /></Link></div>
-                  <ResourceContent resource={plans} onRetry={onRefresh} empty="لا توجد خطط محفوظة بعد. ابدأ باختيار أيامك ودروسك.">
-                    {schedule.sessions.length ? <>
-                      <div className="dashboard-plan-summary"><Clock3 size={16} aria-hidden="true" /><span>{number(schedule.plannedMinutes)} دقيقة مخططة</span><span aria-hidden="true">·</span><span>{number(schedule.lessonCount)} دروس في الجدول</span></div>
-                      <ol className="dashboard-session-list">
-                        {schedule.sessions.map((session) => <li key={session.id} className={session.id === schedule.nextSession?.id ? "is-next" : ""}>
-                          <div className="dashboard-session-time"><bdi>{session.start}</bdi><span><bdi>{session.end}</bdi></span></div>
-                          <div className="dashboard-session-copy"><p>{session.subjectTitle}</p><h3>{session.lessonTitle}</h3><span>{number(session.minutes)} دقيقة مخصصة{session.end <= schedule.clock ? " · مرّ الموعد" : session.start <= schedule.clock ? " · موعدها الآن" : ""}</span></div>
-                          <Link to={planUrl(schedule.todayPlan._id)} aria-label={`عرض جلسة ${session.lessonTitle} في الخطة`} className="dashboard-session-link"><ArrowLeft size={18} aria-hidden="true" /></Link>
-                        </li>)}
-                      </ol>
-                      <p className="dashboard-footnote">هذه أوقات الدراسة المخططة؛ لا تُحتسب كإنجاز أو وقت دراسة فعلي.</p>
-                    </> : <div className="dashboard-agenda-empty"><CalendarDays size={30} strokeWidth={1.4} aria-hidden="true" /><h3>{schedule.staleToday ? "خطة اليوم تحتاج تحديثًا" : schedule.weeklyPlan ? "دروس اليوم بانتظار تحديد الوقت" : "مساحة ليومٍ تختاره أنت"}</h3><p>{schedule.staleToday ? "راجع اختياراتك وأعد توليد الجدول." : "لا يوجد جدول يومي مولّد لهذا اليوم. خططك الأخرى تبقى محفوظة."}</p><Link to={schedule.weeklyPlan ? planUrl(schedule.weeklyPlan._id) : "/study-plan"} className="dashboard-text-link">رتّب جدولك <ArrowLeft size={16} aria-hidden="true" /></Link></div>}
-                  </ResourceContent>
+                <section className="dashboard-agenda">
+                  <div className="dashboard-section-heading"><h2>إنجازك حتى اليوم</h2><Link to="/progress">متابعة التقدّم ←</Link></div>
+                  {summary&&<p className="mt-4">{summary.done.length} دروس مكتملة · {summary.correct} من {summary.total} إجابات صحيحة · الدقة {accuracy(summary)} · {summary.chats} محادثات بأسئلة</p>}
                 </section>
 
                 <section className="dashboard-materials" aria-labelledby="materials-title">
@@ -128,14 +122,7 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
                   </ResourceContent></div>
                 </section>
 
-                <section className="dashboard-saved-plans" aria-labelledby="saved-title">
-                  <div className="dashboard-section-heading"><h2 id="saved-title">خطط ترجع لها</h2><BookOpen size={18} strokeWidth={1.6} aria-hidden="true" /></div>
-                  <ResourceContent resource={plans} onRetry={onRefresh} empty="خطتك الأولى تبدأ باختيار أيامك ودروسك.">
-                    <ul>{recentPlans.map((plan) => <li key={plan._id}><Link to={planUrl(plan._id)}><span>{plan.title}</span><ArrowUpLeft size={15} aria-hidden="true" /></Link><p>{plan.type === "weekly" ? "خطة أسبوعية" : "خطة يومية"} · {plan.generatedStale ? "تحتاج تحديثًا" : plan.generated ? "جدول محفوظ" : "اختيارات محفوظة"}</p></li>)}</ul>
-                  </ResourceContent>
-                </section>
-
-                <aside className="dashboard-progress-note" aria-label="حالة متابعة الإنجاز"><span className="dashboard-eyebrow">خطوة بخطوة</span><h2>الفهم أهمّ من الرقم.</h2><p>إحصاءات الإنجاز والدرجات ليست متاحة بعد. حاليًا، تابع خططك وموادك ومحادثاتك المحفوظة.</p><span>الفرع {streamLabel(user.stream)}</span></aside>
+                <section className="dashboard-saved-plans"><h2>الفرع {streamLabel(user.stream)}</h2><Link to="/study-plan">{summary?.plan?"تعديل خطتي الأسبوعية":"جهّز خطتك الدراسية"} ←</Link></section>
               </div>
             </div>
           </div>

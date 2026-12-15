@@ -10,7 +10,7 @@ export const recordCheckpoint = (token, { interactiveId, checkpointId, choiceId,
 });
 export const getMastery = (token, { signal } = {}) => apiRequest("/progress/mastery", { headers: { Authorization: `Bearer ${token}` }, signal });
 // A finished quiz: the API grades it from the quiz file and keeps the result.
-export const saveQuizResult = (token, quizId, answers) => apiRequest("/progress/quiz-results", {
-  method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ quizId, answers })
+export const saveQuizResult = (token, quizId, answers, attemptKey) => apiRequest("/progress/quiz-results", {
+  method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ quizId, answers, attemptKey })
 });
 export const progressService = { overview: getProgressOverview, recordCheckpoint, mastery: getMastery, saveQuizResult };

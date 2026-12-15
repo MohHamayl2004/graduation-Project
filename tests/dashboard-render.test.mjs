@@ -8,7 +8,7 @@ import react from "@vitejs/plugin-react";
 
 // Server rendering with controlled API fixtures, not a live browser or database.
 test("dashboard renders honest empty, loaded, partial-failure and loading states", async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
+  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: "custom", logLevel: "error" });
   const originalWindow = globalThis.window;
   globalThis.window = { location: { hostname: "localhost" }, matchMedia: () => ({ matches: true }) };
   try {
@@ -27,21 +27,21 @@ test("dashboard renders honest empty, loaded, partial-failure and loading states
       React.createElement(StaticRouter, { location: "/dashboard" }, React.createElement(DashboardScreen, { user, resources, now: new Date("2026-11-03T08:00:00Z"), onRefresh() {} }))));
     const empty = render({ plans: ready(), materials: ready(), chats: ready() });
     assert.match(empty, /يومك الدراسي يبدأ بخطة/);
-    assert.match(empty, /لا توجد خطط محفوظة/);
+    assert.match(empty, /جهّز خطتك الدراسية/);
     assert.match(empty, /لا توجد مواد محفوظة/);
     assert.match(empty, /لا توجد محادثات محفوظة/);
     assert.doesNotMatch(empty, /78%|68%|9 أيام|12:45|Chemistry_Chapter3/);
     assert.match(empty, /dir="rtl"/);
-    assert.match(empty, /إحصاءات الإنجاز والدرجات ليست متاحة/);
+    assert.match(empty, /متابعة التقدّم/);
     const resources = {
-      plans: ready([{ _id: "p1", title: "خطة الاختبار", type: "daily", periodStart: "2026-11-03", generated: { sessions: [{ id: "s1", date: "2026-11-03", start: "10:30", end: "11:00", minutes: 30, lessonId: "math", lessonTitle: "درس الاختبار", subjectTitle: "الرياضيات" }] } }]),
+      plans: ready([{summary:{done:[],reviews:[],correct:3,total:4,chats:1,plan:{sessions:[{id:"math-u1-l1",date:"2026-11-03",start:"10:30",end:"11:00",label:"درس الاختبار",subject:"الرياضيات"}]}}}]),
       materials: ready([{ _id: "m1", title: "ملف محفوظ <script>alert(1)</script>", status: "uploaded", uploadedAt: "2026-11-03T06:00:00Z" }]),
       chats: ready([{ id: "c1", title: "محادثة الاختبار", updatedAt: "2026-11-03T07:00:00Z" }])
     };
     const loaded = render(resources);
     assert.match(loaded, /درس الاختبار/);
-    assert.match(loaded, /دقيقة مخططة/);
-    assert.match(loaded, /study-plan\?plan=p1/);
+    assert.match(loaded, /75٪/);
+    assert.match(loaded, /تعديل خطتي الأسبوعية/);
     assert.match(loaded, /ai-tutor\?chat=c1/);
     assert.match(loaded, /تم حفظ الملف فقط/);
     assert.doesNotMatch(loaded, /<script>/);

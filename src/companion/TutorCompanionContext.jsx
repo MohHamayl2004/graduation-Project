@@ -16,7 +16,7 @@ import { matchVoiceCommand } from "./voiceNavigation.js";
 import { useVoiceNavigation } from "./useVoiceNavigation.js";
 const FloatingTeacher = lazy(() => import("./FloatingTeacher.jsx"));
 const Context = createContext(null);
-const storageKey = "nipras.companion.settings.v1";
+const settingsPrefix = "nipras.companion.settings.v1";
 // Pages that play a lesson video, where the floating teacher hides itself.
 export const onVideoPage = (pathname = "") => /^\/(interactive|lectures\/videos)(\/|$)/.test(pathname);
 
@@ -25,6 +25,7 @@ export function TutorCompanionProvider({ children }) {
   const { auth } = useAuth(),
     location = useLocation(),
     chat = useTutorChat();
+  const storageKey = settingsPrefix + "." + (auth.user?._id || "guest");
   const [settings, setSettings] = useState(() => {
     try {
       return readSettings(localStorage.getItem(storageKey));
@@ -53,11 +54,11 @@ export function TutorCompanionProvider({ children }) {
   if (eligible) loaded.current = true;
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(settings));
+      if (auth.user) localStorage.setItem(storageKey, JSON.stringify(settings));
     } catch {
       /* Private mode may deny storage. */
     }
-  }, [settings]);
+  }, [settings, storageKey]);
   useEffect(() => {
     if (!auth?.token) character.interrupt();
   }, [auth?.token, character.interrupt]);
@@ -76,12 +77,28 @@ export function TutorCompanionProvider({ children }) {
     window.dispatchEvent(new Event("nipras:speech-stop"));
     assessmentAnswer.current = null;
   }, [location.key, location.pathname, location.search, character.interrupt]);
+  const reading = /^\/(study-plan|progress|lesson)(\/|$)/.test(location.pathname);
+  const [expandedPage, setExpandedPage] = useState(null);
+  const [greeted,setGreeted]=useState(false);
+  useEffect(()=>{
+    if(location.pathname!=="/dashboard"||greeted||!auth.user)return;
+    let delay;
+    const timer=setInterval(()=>{
+      if(character.viewport.current?.getControllers()?.animation){
+        clearInterval(timer);
+        delay=setTimeout(()=>setGreeted(true),3400);
+      }
+    },300);
+    return ()=>{clearInterval(timer);clearTimeout(delay)};
+  },[location.pathname,greeted,character.viewport,auth.user?._id]);
+  const folded = (reading || (location.pathname==="/dashboard"&&greeted)) && expandedPage !== location.key;
   const value = {
     assessmentAnswer,
     chat,
     character,
-    settings,
-    setSettings,
+    settings: folded ? {...settings,mode:"hidden"} : settings,
+    setSettings: next => { setExpandedPage(location.key); setSettings(next); },
+    positionKey: "nipras.companion.position.v1."+auth.user?._id,
     token: auth?.token,
     eligible,
     menuRequest,

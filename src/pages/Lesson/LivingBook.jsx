@@ -1,3 +1,4 @@
+import FinishLesson from "./FinishLesson";
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as StPageFlip from 'page-flip';
@@ -349,7 +350,7 @@ export default function LivingBook({ book }) {
           ) : (
             <p className="living-loading" role="status">نفتح الكتاب ونستعيد موضع قراءتك…</p>
           )}
-          <div className="living-save" role="status">
+          <FinishLesson code={book.id}/><div className="living-save" role="status">
             {status === 'saving'
               ? 'جارٍ حفظ التقدم…'
               : status === 'saved'

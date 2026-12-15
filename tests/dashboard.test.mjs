@@ -57,12 +57,12 @@ test("dashboard resources use existing authenticated APIs and keep failures sepa
     globalThis.fetch = async (url, options) => {
       assert.equal(options.headers.Authorization, "Bearer session");
       assert.equal(options.signal, signal);
-      if (url.endsWith("/study-plan/plans")) return Response.json({ plans: [daily()] });
+      if (url.endsWith("/learning")) return Response.json({ done:[],reviews:[],plan:daily() });
       if (url.endsWith("/materials")) return Response.json({ materials: [] });
       if (url.endsWith("/tutor/chats")) return Response.json({ code: "FAILED", message: "تعذّر تحميل المحادثات" }, { status: 503 });
       throw new Error("Unexpected API path");
     };
-    assert.equal((await fetchDashboardResource("plans", "session", { signal }))[0]._id, "daily-1");
+    assert.equal((await fetchDashboardResource("plans", "session", { signal }))[0].summary.plan._id, "daily-1");
     assert.deepEqual(await fetchDashboardResource("materials", "session", { signal }), []);
     await assert.rejects(fetchDashboardResource("chats", "session", { signal }), { status: 503 });
     globalThis.fetch = async () => Response.json({ plans: [null] });

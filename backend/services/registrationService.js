@@ -35,7 +35,7 @@ export async function registerStudent(input, { createPersonalWorkspace = async (
   const subscription = tier === "free" ? { tier, status: "FREE", startsAt, expiresAt: new Date(startsAt.getTime() + 7 * DAY_MS) } : { tier, status: "INACTIVE", reason: "awaiting_payment" };
   const createRecords = async (session) => {
     const options = session ? { session } : undefined;
-    const [user] = await User.create([{ fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
+    const [user] = await User.create([{ verifiedAt: new Date(), googleId: input.googleId, fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
     const workspace = await createPersonalWorkspace({ name: `حساب ${input.fullName} الشخصي`, type: "PERSONAL", ownerId: user._id, status: "ACTIVE" }, options);
     await Membership.create([{ userId: user._id, workspaceId: workspace._id, role: "OWNER" }], options);
     return user;
