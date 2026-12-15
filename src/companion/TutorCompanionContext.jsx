@@ -14,6 +14,9 @@ import { useTutorCharacter } from "../hooks/useTutorCharacter.js";
 import { readSettings } from "./companionState.js";
 import { matchVoiceCommand } from "./voiceNavigation.js";
 import { useVoiceNavigation } from "./useVoiceNavigation.js";
+import { boardRequest } from "./boardRequest.js";
+import { TeacherSettings } from "../character-engine/teacherQuality.js";
+const TeacherBoard = lazy(() => import("./TeacherBoard.jsx"));
 const FloatingTeacher = lazy(() => import("./FloatingTeacher.jsx"));
 const Context = createContext(null);
 const settingsPrefix = "nipras.companion.settings.v1";
@@ -24,8 +27,13 @@ export const useTutorCompanion = () => useContext(Context);
 export function TutorCompanionProvider({ children }) {
   const { auth } = useAuth(),
     location = useLocation(),
-    chat = useTutorChat();
+    tutor = useTutorChat();
   const storageKey = settingsPrefix + "." + (auth.user?._id || "guest");
+  const [boardOpen, setBoardOpen] = useState(false);
+  const latest = tutor.state.messages.at(-1);
+  function closeBoard() {
+    setBoardOpen(false);
+  }
   const [settings, setSettings] = useState(() => {
     try {
       return readSettings(localStorage.getItem(storageKey));
@@ -33,7 +41,28 @@ export function TutorCompanionProvider({ children }) {
       return readSettings(null);
     }
   });
-  const character = useTutorCharacter(chat.state, auth?.token, settings);
+  const character = useTutorCharacter(tutor.state, auth?.token, settings);
+  const chat = {
+    ...tutor,
+    async send(text, options) {
+      const request = boardRequest(text);
+      if (request === "close") {
+        closeBoard();
+        return;
+      }
+      if (request) setBoardOpen(true);
+      if (request === "open") {
+        if (!["playing", "loading"].includes(character.playback) && tutor.state.phase !== "streaming")
+          character.playLatest();
+        return;
+      }
+      const textOnly = /(?:بدون|بلا|لا تفتح|ما بدي)\s+(?:ال)?(?:سبورة|سبوره|لوح|رسم)|نص فقط|text[- ]only|no (?:graph|visual|white ?board)/i.test(text);
+      if (textOnly) closeBoard();
+      return tutor.send(text, { ...options, board: !textOnly && (boardOpen || request === "ask") });
+    },
+    openChat(id) { closeBoard(); return tutor.openChat(id); },
+    newChat() { closeBoard(); return tutor.newChat(); },
+  };
   const assessmentAnswer = useRef(null);
   const voiceNavigation = useVoiceNavigation({
     matchCommand: matchVoiceCommand,
@@ -75,9 +104,10 @@ export function TutorCompanionProvider({ children }) {
   }, []);
   useEffect(() => {
     window.dispatchEvent(new Event("nipras:speech-stop"));
+    closeBoard();
     assessmentAnswer.current = null;
   }, [location.key, location.pathname, location.search, character.interrupt]);
-  const reading = /^\/(study-plan|progress|lesson)(\/|$)/.test(location.pathname);
+  const reading = /^\/(study-plan|progress|lesson|lectures|library)(\/|$)/.test(location.pathname);
   const [expandedPage, setExpandedPage] = useState(null);
   const [greeted,setGreeted]=useState(false);
   useEffect(()=>{
@@ -93,6 +123,7 @@ export function TutorCompanionProvider({ children }) {
   },[location.pathname,greeted,character.viewport,auth.user?._id]);
   const folded = (reading || (location.pathname==="/dashboard"&&greeted)) && expandedPage !== location.key;
   const value = {
+    boardOpen,
     assessmentAnswer,
     chat,
     character,
@@ -108,13 +139,21 @@ export function TutorCompanionProvider({ children }) {
   };
   return (
     <Context.Provider value={value}>
+      <TeacherSettings.Provider value={settings}>
       {children}
+      {auth?.user && eligible && boardOpen && (
+        <Suspense fallback={null}>
+          <TeacherBoard key={latest?.id} message={latest} error={chat.state.error} chatId={chat.state.chatId} token={auth.token}
+            character={character} onClose={closeBoard} onReopen={tutor.openChat} />
+        </Suspense>
+      )}
       {/* On a lesson video the companion beside the video takes over: the floating teacher steps aside. */}
       {auth?.user && loaded.current && !onVideoPage(location.pathname) && (
         <Suspense fallback={null}>
           <FloatingTeacher companion={value} />
         </Suspense>
       )}
+      </TeacherSettings.Provider>
     </Context.Provider>
   );
 }

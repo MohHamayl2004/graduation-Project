@@ -1,10 +1,11 @@
-// Dependency-free: standalone backend deployments need no frontend files.
+import { arabicBoard, boardSchema, validateBoard } from './tutorBoard.js';
 export const GESTURES = Object.freeze(['GREETING', 'IDLE', 'LISTENING', 'THINKING', 'EXPLAINING', 'POINTING', 'ENCOURAGING', 'CELEBRATING', 'TALKING_LEFT', 'TALKING_RIGHT', 'SWITCHING_HANDS', 'NEUTRAL']);
 export const EMOTIONS = Object.freeze(['neutral', 'happy', 'thoughtful', 'supportive']);
 export const normalizeGesture = value => ({ gesture: GESTURES.includes(value?.gesture) ? value.gesture : 'EXPLAINING', emotion: EMOTIONS.includes(value?.emotion) ? value.emotion : 'neutral' });
 export const tutorResponseFormat = { type: 'json_schema', json_schema: { name: 'tutor_response', strict: true, schema: {
-  type: 'object', additionalProperties: false, required: ['text', 'gesture', 'emotion'], properties: {
+  type: 'object', additionalProperties: false, required: ['text', 'gesture', 'emotion', 'board'], properties: {
     text: { type: 'string' }, gesture: { type: 'string', enum: GESTURES }, emotion: { type: 'string', enum: EMOTIONS },
+    board: boardSchema,
   },
 } } };
 
@@ -49,7 +50,12 @@ export class TutorResponseDecoder {
     this.text += output; return output;
   }
   metadata() {
-    try { return normalizeGesture(this.mode === 'json' ? JSON.parse(this.raw) : null); }
+    try {
+      const value = this.mode === 'json' ? JSON.parse(this.raw) : null;
+      const visual = validateBoard(value?.board);
+      const board = visual && arabicBoard(visual, this.text);
+      return { ...normalizeGesture(value), ...(board && { board }) };
+    }
     catch { return normalizeGesture(null); }
   }
 }

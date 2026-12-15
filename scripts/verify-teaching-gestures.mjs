@@ -8,9 +8,8 @@ await withCharacterBrowser('teaching-gestures',async({evaluate,until,delay,captu
   const click=label=>evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)throw Error('Missing gesture control');b.click();})()`);
   const snap=()=>evaluate('window.__niprasCharacter.getSnapshot()');
   const sideView=async(name)=>{await evaluate('window.__niprasCharacter.getControllers().rig.root.rotation.y=Math.PI/2');await delay(160);await capture(name);await evaluate('window.__niprasCharacter.getControllers().rig.root.rotation.y=0');await delay(100);};
-  for(const avatar of ['male','female']){
+  for(const avatar of ['female']){
     await click('Return to idle');
-    if((await snap()).avatarId!==avatar){await evaluate(`(()=>{const e=document.querySelector('select[aria-label="Test avatar"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,${JSON.stringify(avatar)});e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await until(`window.__niprasCharacter.getSnapshot().ready&&window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)}`);}
     const root=await evaluate('window.__niprasCharacter.getControllers().rig.root.position.toArray()');
     await click('Greeting salute');await delay(300);await capture(`${avatar}-greeting-rise.png`);
     await until('window.__niprasCharacter.getSnapshot().teaching.greetingWeight>.999');await delay(160);const salute=await snap();

@@ -1,4 +1,5 @@
 import { normalizeGesture } from '../../character-engine/gestureContract.js';
+import { validateBoard } from '../../../backend/services/tutorBoard.js';
 // The AI Tutor chat as plain data: every change is a pure function, so what
 // the student sees for each stream event is testable without a browser.
 // Contract: docs/contracts/tutor-stream-v1.md
@@ -29,6 +30,9 @@ export const fromServerMessage = (m) => ({
   content: m.content || "",
   status: m.status || "complete",
   sources: m.sources || [],
+  ...(m.role === "assistant" && m.board && { board: validateBoard(m.board) }),
+  ...(m.imageEnabled === true && { imageEnabled: true }),
+  ...(m.role === "assistant" && m.boardSnapshot === true && { boardSnapshot: true, boardImage: m.boardImage }),
   calculation: m.calculation?.answer ? { answer: m.calculation.answer, facts: m.calculation.facts || [] } : null,
   errorMessage: null
 });
@@ -46,8 +50,12 @@ export function applyStreamEvent(message, event) {
       return { ...message, calculation: { answer: event.answer, facts: event.facts || [] } };
     case "delta":
       return { ...message, content: message.content + (event.text || "") };
-    case "done":
-      return { ...message, ...normalizeGesture(event), content: event.answer ?? message.content, status: event.refused ? "refused" : "complete" };
+    case "done": {
+      const board = !event.refused && validateBoard(event.board);
+      return { ...message, ...normalizeGesture(event), ...(board && { board }),
+        ...(board?.scene && event.imageEnabled === true && { imageEnabled: true }),
+        content: event.answer ?? message.content, status: event.refused ? "refused" : "complete" };
+    }
     case "error":
       return { ...message, status: message.content ? "interrupted" : "failed", errorMessage: event.message || "صار خطأ، حاول مرة ثانية" };
     default:
@@ -76,7 +84,9 @@ export function chatReducer(state, action) {
         error: null,
         messages: [
           ...state.messages,
-          { id: action.userId, role: "user", content: action.content, status: "complete", sources: [], calculation: null, errorMessage: null },
+          { id: action.userId, role: "user", content: action.content, status: "complete", sources: [], calculation: null, errorMessage: null,
+            ...(action.voiceInput === true ? { voiceInput: true } : {}),
+            ...(action.board === true ? { boardRequested: true } : {}) },
           { id: action.assistantId, role: "assistant", content: "", status: "streaming", sources: [], calculation: null, errorMessage: null }
         ],
         chats: state.chats.map((c) => (c.id === state.chatId && (!c.title || c.title === "محادثة جديدة") ? { ...c, title: action.content.slice(0, 60) } : c))

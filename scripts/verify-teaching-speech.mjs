@@ -24,11 +24,7 @@ assert.equal(speech.contentType,'audio/wav');assert.ok(speech.audio.length>1000)
 const audioFile=resolve(folder,'requested-arabic.wav');writeFileSync(audioFile,speech.audio);
 await withCharacterBrowser('teaching-speech',async({evaluate,until,command,capture,output})=>{
   const results=[];
-  for(const avatar of ['male','female']){
-    if((await evaluate('window.__niprasCharacter.getSnapshot().avatarId'))!==avatar){
-      await evaluate(`(()=>{const e=document.querySelector('select[aria-label="Test avatar"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,${JSON.stringify(avatar)});e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-      await until(`window.__niprasCharacter.getSnapshot().ready&&window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)}`);
-    }
+  for(const avatar of ['female']){
     await command('DOM.enable');const{root}=await command('DOM.getDocument');const{nodeId}=await command('DOM.querySelector',{nodeId:root.nodeId,selector:'input[type=file]'});
     await command('DOM.setFileInputFiles',{nodeId,files:[audioFile]});await until('document.querySelector("audio").readyState>=2');
     await evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Greeting salute').click();document.querySelector('audio').play()`);

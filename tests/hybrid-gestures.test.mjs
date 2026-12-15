@@ -15,7 +15,7 @@ test('strict gesture contract rejects code, unknown emotions and inherited keys'
   assert.equal(normalizeGesture({ gesture: 'ENCOURAGING', emotion: 'happy' }).gesture, 'ENCOURAGING');
 });
 test('all gesture selections run on the real rig, preserving safe targets and speech hand ownership', async () => {
-  const avatar = await loadCharacterFixture('male'); const animation = new AnimationController(avatar.rig); let time = 0;
+  const avatar = await loadCharacterFixture('female'); const animation = new AnimationController(avatar.rig); let time = 0;
   const tick = seconds => { for (let i = 0; i < seconds * 60; i++) { avatar.rig.resetPose(); animation.update(1/60, time += 1/60); } };
   try {
     for (const gesture of GESTURES) {

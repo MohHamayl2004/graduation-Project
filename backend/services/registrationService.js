@@ -20,7 +20,7 @@ const transactionUnavailable = (error) =>
 // back as REGISTRATION_FAILED. It only happens where transactions exist (any
 // replica set, so every Atlas cluster), which is why a standalone database
 // never showed it.
-export async function registerStudent(input, { createPersonalWorkspace = async (data, options) => (await Workspace.create([data], options))[0] } = {}) {
+export async function registerStudent(input, { localSignupEmail, createPersonalWorkspace = async (data, options) => (await Workspace.create([data], options))[0] } = {}) {
   if (await User.exists({ email: input.email })) throw new ApiError(409, "EMAIL_ALREADY_EXISTS", "البريد الإلكتروني مسجل مسبقاً");
   let schoolBenefit;
   if (input.schoolCode) {
@@ -35,7 +35,8 @@ export async function registerStudent(input, { createPersonalWorkspace = async (
   const subscription = tier === "free" ? { tier, status: "FREE", startsAt, expiresAt: new Date(startsAt.getTime() + 7 * DAY_MS) } : { tier, status: "INACTIVE", reason: "awaiting_payment" };
   const createRecords = async (session) => {
     const options = session ? { session } : undefined;
-    const [user] = await User.create([{ verifiedAt: new Date(), googleId: input.googleId, fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
+    const identity = localSignupEmail ? { localSignupEmail } : { verifiedAt: new Date() };
+    const [user] = await User.create([{ ...identity, googleId: input.googleId, fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
     const workspace = await createPersonalWorkspace({ name: `حساب ${input.fullName} الشخصي`, type: "PERSONAL", ownerId: user._id, status: "ACTIVE" }, options);
     await Membership.create([{ userId: user._id, workspaceId: workspace._id, role: "OWNER" }], options);
     return user;
@@ -69,6 +70,10 @@ export async function authContext(user) {
   const workspaces = await listWorkspaces(user._id);
   const currentWorkspace = workspaces.find((workspace) => workspace.type === "PERSONAL") || null;
   const safe = user.toJSON();
+  if (safe.localSignupEmail) {
+    safe.email = safe.localSignupEmail;
+    delete safe.localSignupEmail;
+  }
   delete safe.subscription?.appliedPaymentIds;
   return { user: { ...safe, subscription: effectiveSubscription(user) }, workspaces, currentWorkspace };
 }

@@ -8,7 +8,7 @@ export default function TeacherCharacter({ speechPlayback, idleOnly = false, ani
   const [failed, setFailed] = useState(false), [loaded, setLoaded] = useState(false);
   // With a speech bridge, it owns controller state; React playback renders
   // must not overwrite its contextual gesture with generic speaking.
-  const canvas = <CharacterViewport ref={viewportRef} avatarId="teacher" framing="portrait" state={onFrame ? 'idle' : animationState || teacherState(speechPlayback)} className={idleOnly ? 'sidebar-teacher-canvas' : 'tutor-teacher-canvas'} onReady={engine => { setLoaded(true); setFailed(false); onReady?.(engine); }} onError={() => setFailed(true)} onFrame={onFrame} />;
+  const canvas = <CharacterViewport ref={viewportRef} framing="portrait" state={onFrame ? 'idle' : animationState || teacherState(speechPlayback)} className={idleOnly ? 'sidebar-teacher-canvas' : 'tutor-teacher-canvas'} onReady={engine => { setLoaded(true); setFailed(false); onReady?.(engine); }} onError={() => setFailed(true)} onFrame={onFrame} />;
   if (idleOnly) return <span className="sidebar-teacher" aria-hidden="true">
     {(!loaded || failed) && <img src={mascotConfig.image} alt="" />}
     {canvas}

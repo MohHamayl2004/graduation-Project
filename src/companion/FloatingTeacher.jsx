@@ -6,6 +6,7 @@ import {
   MicOff,
   MoreHorizontal,
   RotateCcw,
+  Square,
   Settings,
   Volume2,
   VolumeX,
@@ -18,6 +19,7 @@ import { mascotConfig } from "../config/mascotConfig.js";
 import { useCompanionVoice } from "./useCompanionVoice.js";
 import {
   clampPosition,
+  DEFAULT_SETTINGS,
   dragMoved,
   isPushToTalk,
   canStartDrag,
@@ -74,7 +76,6 @@ export default function FloatingTeacher({ companion }) {
     : Math.min(window.innerHeight, Math.max(60, tutorComposerTop));
   const size = {
     width: Math.min(width, window.innerWidth - 16),
-    // The teacher is a waist-up portrait (4:5).
     height: Math.min(width * 1.25 + 42, verticalLimit - 16),
   };
   const dimensions = useRef(size);
@@ -153,7 +154,7 @@ export default function FloatingTeacher({ companion }) {
   const send = useCallback(
     async (text) => {
       if (!text.trim()) return;
-      await chat.send(text);
+      await chat.send(text, { voiceInput: true });
     },
     [chat.send],
   );
@@ -321,16 +322,21 @@ export default function FloatingTeacher({ companion }) {
     character.interrupt();
   };
   const frame = useCallback(
-    (delta, time) => {
+    (delta, time, { animation }) => {
       character.onFrame(delta, time);
+      // The teacher's anatomical left appears on the viewer's right.
+      animation.boardSide = companion.boardOpen
+        ? position.current.x + dimensions.current.width / 2 < window.innerWidth / 2 ? "left" : "right"
+        : null;
     },
-    [character.onFrame],
+    [character.onFrame, companion.boardOpen],
   );
   if (!eligible)
     return (
       <div className="nipras-companion-offscreen" aria-hidden="true">
         <TeacherAvatar
           ref={character.viewport}
+          state="idle"
           onReady={character.onReady}
           onFrame={frame}
         />
@@ -368,6 +374,8 @@ export default function FloatingTeacher({ companion }) {
         >
           <TeacherAvatar
             ref={character.viewport}
+            state="idle"
+            outline={settings.glow}
             reducedMotion={settings.motion === 0 ? true : undefined}
             className="nipras-companion-canvas"
             onReady={character.onReady}
@@ -376,10 +384,16 @@ export default function FloatingTeacher({ companion }) {
           />
           {failed && (
             <span className="nipras-companion-failed">
-              تعذر عرض المعلمة
+              تعذر عرض المعلم
             </span>
           )}
         </div>
+        {["playing", "loading", "blocked"].includes(character.playback) && (
+          <button type="button" className="nipras-companion-stop" onClick={character.interrupt}>
+            <Square size={13} fill="currentColor" aria-hidden="true" />
+            إيقاف صوت المعلم
+          </button>
+        )}
         <button
           className="nipras-companion-menu-trigger"
           onClick={openMenu}
@@ -486,7 +500,9 @@ export default function FloatingTeacher({ companion }) {
               {[
                 ["voice", "الصوت"],
                 ["microphone", "الميكروفون"],
-                ["gestures", "إيماءات Qwen التلقائية"],
+                ["gestures", "إيماءات المعلم التلقائية"],
+                ["naturalIdle", "الحركة الطبيعية أثناء الانتظار"],
+                ["autoQuality", "ضبط الجودة تلقائيًا"],
                 ["glow", "الإضاءة البيضاء"],
                 ["shadow", "الظل"],
               ].map(([key, label]) => (
@@ -506,6 +522,19 @@ export default function FloatingTeacher({ companion }) {
                   />
                 </label>
               ))}
+              <label>
+                جودة المعلم
+                <select value={settings.quality} onChange={event => update({ quality: event.target.value })}>
+                  <option value="low">منخفضة</option>
+                  <option value="balanced">متوازنة</option>
+                  <option value="high">عالية</option>
+                </select>
+              </label>
+              <label>
+                شدة الإيماءات
+                <input type="range" min="0" max="1" step="0.05" value={settings.intensity}
+                  onChange={event => update({ intensity: Number(event.target.value) })} />
+              </label>
               <label>
                 الحركة
                 <select
@@ -545,6 +574,10 @@ export default function FloatingTeacher({ companion }) {
                   <option value="browser">المتصفح (بديل)</option>
                 </select>
               </label>
+              {import.meta.env.DEV && <a href={import.meta.env.BASE_URL + "character-playground.html"} target="_blank" rel="noopener noreferrer">معاينة الحركات</a>}
+              <button type="button" onClick={() => setSettings({ ...DEFAULT_SETTINGS })}>
+                <RotateCcw size={16} /> إعادة الإعدادات الافتراضية
+              </button>
               <button
                 onClick={() =>
                   place(

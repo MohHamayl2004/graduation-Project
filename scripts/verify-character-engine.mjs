@@ -31,9 +31,9 @@ try {
   const capture = async name => { const shot = await command('Page.captureScreenshot', { format: 'png' }, sessionId); writeFileSync(`${output}/${name}.png`, Buffer.from(shot.data, 'base64')); };
   const snapshot = () => evaluate('window.__niprasCharacter.getSnapshot()');
   const change = (label, value, type = 'select') => evaluate(`(() => {const el=document.querySelector(${JSON.stringify(`${type}[aria-label="${label}"]`)}); if(!el)throw Error('Missing control'); const setter=Object.getOwnPropertyDescriptor(${type === 'select' ? 'HTMLSelectElement' : 'HTMLInputElement'}.prototype,'value').set; setter.call(el,${JSON.stringify(String(value))}); el.dispatchEvent(new Event(${JSON.stringify(type === 'select' ? 'change' : 'input')},{bubbles:true})); })()`);
-  await until('window.__niprasCharacter?.getSnapshot()?.ready', 'male GLB load'); await delay(700);
-  let current = await snapshot(); assert.equal(current.avatarId, 'male'); assert.ok(current.capabilities.leftArm && current.capabilities.visemes);
-  assert.ok(current.renderer.triangles > 0); results.push({ test: 'male_real_glb', renderer: current.renderer, capabilities: current.capabilities }); await capture('male-idle');
+  await until('window.__niprasCharacter?.getSnapshot()?.ready', 'female GLB load'); await delay(700);
+  let current = await snapshot(); assert.equal(current.avatarId, 'female'); assert.ok(current.capabilities.leftArm && current.capabilities.visemes);
+  assert.ok(current.renderer.triangles > 0); results.push({ test: 'female_initial_glb', renderer: current.renderer, capabilities: current.capabilities }); await capture('female-idle');
   // Morph blink is observed on the real loaded geometry, not a synthetic rig.
   const blink = await evaluate(`new Promise(resolve => {let peak=0;const end=performance.now()+6000;function sample(){peak=Math.max(peak,window.__niprasCharacter.getSnapshot().morphs.blinkLeft||0);if(peak>.15||performance.now()>end)resolve(peak);else requestAnimationFrame(sample)}sample()})`);
   assert.ok(blink > .15, `Expected blink, got ${blink}`); results.push({ test: 'actual_blink', peak: blink });
@@ -52,20 +52,20 @@ try {
   current = await snapshot(); assert.ok(current.bones.Spine.quaternion.some((v,i)=>Math.abs(v-spineBefore[i])>.01)); results.push({test:'actual_body_posture',spine:current.bones.Spine.quaternion});
   // Disable targets, exercise gestures, then swap the actual descriptor.
   await evaluate(`document.querySelector('input[aria-label="Enable left hand target"]').click();document.querySelector('input[aria-label="Enable right hand target"]').click(); [...document.querySelectorAll('button')].find(x=>x.textContent==='Explain').click()`); await delay(600); await capture('teaching-gesture');
-  await evaluate(`[...document.querySelectorAll('button')].find(x=>x.textContent==='Retarget nod & switch avatar').click()`);
+  await evaluate(`[...document.querySelectorAll('button')].find(x=>x.textContent==='Retarget nod').click()`);
   await until('window.__niprasCharacter?.getSnapshot()?.avatarId==="female" && window.__niprasCharacter.getSnapshot().ready', 'female GLB load');
   await until('window.__niprasCharacter.getSnapshot().clip==="retargeted-head-nod"', 'retargeted rotation clip');
   results.push({ test: 'real_avatar_retargeted_clip', clip: (await snapshot()).clip }); await delay(600);
   current = await snapshot(); assert.ok(current.capabilities.leftArm && current.capabilities.blink); results.push({ test: 'female_real_glb', renderer: current.renderer }); await capture('female');
   const geometries = results[0].renderer.geometries, textures = results[0].renderer.textures;
-  for (const avatar of ['male','female','male']) { await change('Test avatar', avatar); await until(`window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)} && window.__niprasCharacter.getSnapshot().ready`, 'repeat swap'); await delay(150); }
-  current = await snapshot(); assert.equal(current.avatarId, 'male'); assert.ok(current.renderer.geometries <= geometries && current.renderer.textures <= textures, `Same-avatar resource growth: ${JSON.stringify(current.renderer)}`); results.push({ test: 'swap_resource_ownership', renderer: current.renderer });
+  for (const avatar of ['female','female','female']) { await evaluate('window.__niprasCharacter.setCharacter('+JSON.stringify(avatar)+').then(()=>true)'); await until(`window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)} && window.__niprasCharacter.getSnapshot().ready`, 'repeat swap'); await delay(150); }
+  current = await snapshot(); assert.equal(current.avatarId, 'female'); assert.ok(current.renderer.geometries <= geometries && current.renderer.textures <= textures, `Same-avatar resource growth: ${JSON.stringify(current.renderer)}`); results.push({ test: 'swap_resource_ownership', renderer: current.renderer });
   await evaluate(`window.__niprasCharacter.setCharacter({id:'invalid',url:location.origin+'/missing-character.glb',adapter:'standard'})`);
-  const preserved = await snapshot(); assert.ok(preserved.ready && preserved.error); assert.equal(preserved.avatarId, 'male');
+  const preserved = await snapshot(); assert.ok(preserved.ready && preserved.error); assert.equal(preserved.avatarId, 'female');
   await delay(250); const continuing = await snapshot();
   assert.ok(continuing.bones.Head.quaternion.some((value,index)=>Math.abs(value-preserved.bones.Head.quaternion[index])>1e-7), 'Preserved avatar must keep animating after failed swap');
   results.push({ test: 'failed_swap_preserves_live_avatar', avatar: continuing.avatarId });
-  await evaluate(`(async()=>{await window.__niprasCharacter.setCharacter('male');return true})()`); await until('window.__niprasCharacter.getSnapshot().ready && !window.__niprasCharacter.getSnapshot().error', 'swap recovery');
+  await evaluate(`(async()=>{await window.__niprasCharacter.setCharacter('female');return true})()`); await until('window.__niprasCharacter.getSnapshot().ready && !window.__niprasCharacter.getSnapshot().error', 'swap recovery');
   await evaluate('document.querySelector(".character-point-card").click()'); await delay(2600);
   assert.equal(await evaluate('window.__niprasCharacter.getControllers().ik.targets.right.weight'), 0); results.push({ test: 'temporary_pointing_released' });
   // Generated diagnostic tone is actual media playback, NOT a voice or lip-sync proof.

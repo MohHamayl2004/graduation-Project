@@ -18,25 +18,37 @@ const digest = (email, code) =>
     .update(JSON.stringify([email, code]))
     .digest("hex");
 const unavailable = () =>
-  new ApiError(503, "EMAIL_UNAVAILABLE", "تعذّر إرسال الرمز. تأكد من إعداد خدمة البريد.");
-export async function sendCode(
-  email,
-  deliver = async (code) => {
-    if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) throw unavailable();
-    const response = await fetch("https://api.resend.com/emails", {
+  new ApiError(503, "EMAIL_UNAVAILABLE", "تعذّر إرسال رمز التحقق الآن. حاول مجددًا بعد قليل.");
+const setupError = () =>
+  new ApiError(503, "EMAIL_NOT_CONFIGURED", "خدمة التحقق بالبريد غير متاحة حاليًا. يرجى التواصل مع دعم نبراس.");
+
+export function emailDelivery(email, env = process.env, send = fetch) {
+  const key = env.RESEND_API_KEY?.trim();
+  const from = env.EMAIL_FROM?.trim();
+  if (!key || !from) {
+    console.warn("Signup email disabled. Missing", [!key && "RESEND_API_KEY", !from && "EMAIL_FROM"].filter(Boolean).join(", "));
+    throw setupError();
+  }
+  return async (code) => {
+    const response = await send("https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(12000),
-      headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM,
+        from,
         to: [email],
         subject: "رمز تأكيد حساب نبراس",
         text: "رمزك صالح لعشر دقائق. لا تشاركه مع أي شخص.\n" + code,
       }),
     });
-    if (!response.ok) throw unavailable();
-  },
-) {
+    if (response.ok) return;
+    console.warn("Signup email rejected by Resend. HTTP", response.status);
+    if ([401, 403].includes(response.status)) throw setupError();
+    throw unavailable();
+  };
+}
+
+export async function sendCode(email, deliver = emailDelivery(email)) {
   const code = String(randomInt(100000, 1000000));
   const hash = digest(email, code);
   try {
@@ -51,8 +63,9 @@ export async function sendCode(
   }
   try {
     await deliver(code);
-  } catch {
+  } catch (error) {
     await Challenge.deleteOne({ _id: email, digest: hash });
+    if (error instanceof ApiError) throw error;
     throw unavailable();
   }
 }

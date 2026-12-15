@@ -1,0 +1,199 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  CirclePlay,
+  LockKeyhole,
+  Star,
+  RotateCcw,
+  Flag,
+  ChevronDown,
+} from "lucide-react";
+import SubjectArt from "../StudyPlan/SubjectArt";
+import { colors, nameOf } from "../StudyPlan/course";
+
+const states = {
+  available: ["متاح", CirclePlay],
+  locked: ["مغلق", LockKeyhole],
+  in_progress: ["قيد التقدّم", BookOpen],
+  completed: ["مكتمل", Check],
+  mastered: ["متقن", Star],
+  revision: ["يحتاج إلى مراجعة", RotateCcw],
+};
+export const isDone = (l) => l?.state === "completed" || l?.state === "mastered";
+export const subjectUrl = (id) => "/lectures?subject=" + encodeURIComponent(id);
+export const lessonUrl = (id) => "/lectures?lesson=" + encodeURIComponent(id);
+export const findLesson = (subject, id) => subject?.units.flatMap((u) => u.lessons).find((l) => l.id === id);
+
+function overview(subject, nextId) {
+  const lessons = subject.units.flatMap((u) => u.lessons);
+  const completed = lessons.filter(isDone).length;
+  const current =
+    findLesson(subject, subject.nextId || nextId) ||
+    lessons.find((l) => l.state !== "locked" && !isDone(l)) ||
+    lessons[0];
+  const unit = subject.units.find((u) => u.lessons.includes(current));
+  const minutes = lessons
+    .filter((l) => l.video && !l.video.completed)
+    .reduce((n, l) => n + Math.ceil((l.video.duration * (1 - l.video.watched)) / 60), 0);
+  return {
+    current,
+    unit,
+    completed,
+    minutes,
+    remaining: lessons.length - completed,
+    percent: Math.round((100 * completed) / lessons.length) || 0,
+  };
+}
+
+function SubjectSummary({ subject, summary, expanded }) {
+  const { percent, unit, completed, remaining, current } = summary;
+  return (
+    <>
+      <div className="lp-art">
+        <SubjectArt id={subject.id} />
+      </div>
+      <div className="lp-subject-info">
+        {expanded ? <small>محطّتك الحالية</small> : <h2>{nameOf(subject)}</h2>}
+        <p>{unit?.name}</p>
+        {summary.minutes > 0 && <small>فيديو متبقٍّ · نحو {summary.minutes} د</small>}
+        {expanded && <strong>{current?.label}</strong>}
+        <div className="lp-meter">
+          <progress value={percent} max="100" aria-label="تقدّم المادة" />
+          <b>{percent}٪</b>
+        </div>
+        <small>
+          المكتمل {completed} · المتبقّي {remaining}
+        </small>
+      </div>
+    </>
+  );
+}
+
+export function SubjectList({ subjects, nextId }) {
+  return (
+    <section className="lp-grid" aria-label="المواد الدراسية">
+      {subjects.map((subject) => {
+        const summary = overview(subject, nextId);
+        return (
+          <Link
+            key={subject.id}
+            data-testid={"path-subject-" + subject.id}
+            className="lp-card"
+            style={colors(subject.id)}
+            to={subjectUrl(subject.id)}
+          >
+            <SubjectSummary subject={subject} summary={summary} />
+            <span className="lp-enter">
+              {summary.remaining ? "متابعة التعلّم" : "مراجعة المادة"} <ArrowLeft size={17} />
+            </span>
+          </Link>
+        );
+      })}
+    </section>
+  );
+}
+
+const offsets = [0, 46, 0, -46];
+function Nodes({ unit, current }) {
+  return (
+    <ol className="lp-nodes">
+      {unit.lessons.map((lesson, i) => {
+        const [title, Icon] = states[lesson.state] || states.locked;
+        const x = offsets[i % 4],
+          next = offsets[(i + 1) % 4];
+        const locked = lesson.state === "locked";
+        const label = lesson.reported ? "قراءة حسب إفادتك" : title;
+        const content = (
+          <>
+            <span className="lp-node">
+              <Icon size={26} />
+            </span>
+            <span className="lp-label">
+              {lesson.label}
+              <small>
+                {label}
+                {lesson.weak && lesson.state !== "revision" ? " · راجع المتطلّبات" : ""}
+              </small>
+            </span>
+          </>
+        );
+        return (
+          <li key={lesson.id} data-state={lesson.state} style={{ "--offset": x + "px" }}>
+            {i < unit.lessons.length - 1 && (
+              <svg aria-hidden="true" className="lp-line" viewBox="-60 0 120 100" preserveAspectRatio="none">
+                <path
+                  d={"M" + x + " 0 C" + x + " 60 " + next + " 40 " + next + " 100"}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeDasharray={isDone(lesson) ? undefined : "4 10"}
+                  strokeWidth="6"
+                />
+              </svg>
+            )}
+            {locked ? (
+              <button className="lp-stop" data-testid={"path-lesson-" + lesson.id} disabled>
+                {content}
+              </button>
+            ) : (
+              <Link
+                className="lp-stop"
+                to={lessonUrl(lesson.id)}
+                aria-current={current?.id === lesson.id ? "step" : undefined}
+                data-testid={"path-lesson-" + lesson.id}
+              >
+                {content}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+export function Trail({ subject, nextId }) {
+  const summary = overview(subject, nextId);
+  const [open, setOpen] = useState(summary.unit?.id);
+  return (
+    <div className="lp-layout" style={colors(subject.id)}>
+      <aside className="lp-summary">
+        <SubjectSummary {...{ subject, summary }} expanded />
+        {summary.current && (
+          <Link className="lp-btn" to={lessonUrl(summary.current.id)}>
+            {summary.remaining ? "متابعة التعلّم" : "مراجعة الدروس"}
+            <ArrowLeft size={17} />
+          </Link>
+        )}
+        <p>أتمّ أنشطة الدرس المطلوب لفتح الدرس التالي. تبقى الدروس السابقة متاحة للمراجعة.</p>
+        <Link to="/study-plan">تعديل نقطة البداية</Link>
+      </aside>
+      <section className="lp-units" aria-label="وحدات المادة">
+        {subject.units.map((unit, index) => {
+          const expanded = unit.id === open;
+          return (
+            <section className="lp-unit" key={unit.id}>
+              <h2>
+                <button aria-expanded={expanded} onClick={() => setOpen(expanded ? null : unit.id)}>
+                  <span className="lp-flag">
+                    <Flag size={22} />
+                  </span>
+                  <span>
+                    <small>
+                      الوحدة {index + 1} · {unit.lessons.filter(isDone).length} من {unit.lessons.length}
+                    </small>
+                    {unit.name}
+                  </span>
+                  <ChevronDown size={20} />
+                </button>
+              </h2>
+              {expanded && <Nodes unit={unit} current={summary.current} />}
+            </section>
+          );
+        })}
+      </section>
+    </div>
+  );
+}

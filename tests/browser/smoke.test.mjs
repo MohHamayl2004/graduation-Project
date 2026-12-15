@@ -132,9 +132,32 @@ for (const [name, session, expected] of [
   });
 }
 
+test("teacher controls apply quality, intensity and defaults in Arabic", async () => {
+  await journey("teacher-settings", {session:"student"}, async page => {
+    await page.goto(origin + "/ai-tutor");
+    const avatar = page.locator(".nipras-companion [data-character-viewport]");
+    await avatar.locator("canvas").waitFor({timeout:10000});
+    await page.getByRole("button",{name:"فتح قائمة المعلم",exact:true}).click();
+    const panel = page.locator("#nipras-companion-menu");
+    await panel.getByRole("button",{name:"الإعدادات",exact:true}).click();
+    await panel.getByLabel("ضبط الجودة تلقائيًا").uncheck();
+    await panel.getByLabel("جودة المعلم").selectOption("high");
+    await page.locator('.nipras-companion [data-quality="high"][data-status="ready"]').waitFor({timeout:12000});
+    await panel.getByLabel("شدة الإيماءات").press("Home");
+    await panel.getByLabel("الحركة الطبيعية أثناء الانتظار").uncheck();
+    await panel.getByRole("button",{name:"إعادة الإعدادات الافتراضية"}).click();
+    assert.equal(await panel.getByLabel("جودة المعلم").inputValue(),"balanced");
+    assert.equal(await panel.getByLabel("شدة الإيماءات").inputValue(),"0.8");
+    assert.ok(await panel.getByLabel("الحركة الطبيعية أثناء الانتظار").isChecked());
+    assert.equal(await page.getByText("معاينة الحركات").count(),0);
+  });
+});
+
 test("recorded Arabic narration activates the 3D teacher speech and stops on pause", async () => {
   await journey("teacher-lips", { session: "student" }, async (page) => {
+    const avatar = page.waitForResponse(response => response.ok() && /\/nipras-teacher-[^/]+\.glb$/.test(new URL(response.url()).pathname));
     await page.goto(origin + "/lesson-slides");
+    await avatar;
     const teacher = page.locator(".nipras-companion .teacher-avatar [data-status='ready']");
     await teacher.waitFor({ timeout: 8000 });
     await page.getByRole("button", { name: "تشغيل", exact: true }).click();
@@ -144,6 +167,239 @@ test("recorded Arabic narration activates the 3D teacher speech and stops on pau
     await teacher.screenshot({ path: join(output, "teacher-speaking.png") });
     await page.getByRole("button", { name: "إيقاف", exact: true }).click();
     await page.locator(".nipras-companion [data-speech='idle']").waitFor({ timeout: 4000 });
+  });
+});
+
+test("a microphone question plays one spoken reply without a command phrase", async () => {
+  await journey("voice-reply", { session: "student" }, async (page) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext();
+        const source = context.createOscillator();
+        const destination = context.createMediaStreamDestination();
+        source.connect(destination);
+        source.start();
+        await context.resume();
+        return destination.stream;
+      };
+    });
+    const question = "ما مشتقة س؟", answer = "مشتقة س هي واحد";
+    const requests = [];
+    await page.route("**/api/tutor/chats", route => route.fulfill({
+      json: route.request().method() === "POST" ? { chat: { id: "first" } } : { chats: [] },
+    }));
+    let recordings = 0;
+    await page.route("**/api/tutor/speech/transcribe", route => route.fulfill({
+      json: { text: recordings++ ? "افتح السبورة" : question },
+    }));
+    await page.route("**/api/tutor/chats/first/messages", route => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "application/x-ndjson", body: JSON.stringify({ type: "done", answer }) + "\n" });
+    });
+    await page.route("**/api/tutor/speech", route => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "audio/mpeg", path: resolve("public/audio/lesson-1-1/01-title.mp3") });
+    });
+    await page.goto(origin + "/ai-tutor");
+    const teacher = page.locator(".nipras-companion [data-status='ready']");
+    await teacher.waitFor({ timeout: 8000 });
+    await page.mouse.click(1, 1);
+    const record = async () => {
+      await page.keyboard.down("AltRight");
+      await page.locator('.nipras-companion[data-companion-state="listening"]').waitFor({ timeout: 4000 });
+      await page.waitForTimeout(500);
+      await page.keyboard.up("AltRight");
+    };
+    await record();
+    await page.locator('.nipras-companion[data-companion-state="speaking"] [data-speech="audio-amplitude"]').waitFor({ timeout: 6000 });
+    await record();
+    await page.locator(".teacher-board .is-writing").waitFor({ timeout: 5000 });
+    assert.deepEqual(requests, [{ content: question }, { text: answer }]);
+  });
+});
+
+test("whiteboard writes a spoken equation, reopens locally and closes", async () => {
+  await journey("whiteboard", { session: "student" }, async page => {
+    const answer = "نستخدم قاعدة القوة لحساب المشتقة\n$$f'(x)=2x$$\nالناتج هو ضعف المتغير.";
+    const questions = [], spoken = [];
+    await page.route("**/api/tutor/chats", route => route.fulfill({
+      json: route.request().method() === "POST" ? { chat: { id: "board" } } : { chats: [] },
+    }));
+    await page.route("**/api/tutor/chats/board/messages", route => {
+      questions.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "application/x-ndjson", body: JSON.stringify({ type: "done", answer }) + "\n" });
+    });
+    await page.route("**/api/tutor/speech", route => {
+      spoken.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "audio/mpeg", path: resolve("public/audio/lesson-1-1/01-title.mp3") });
+    });
+    await page.goto(origin + "/ai-tutor");
+    const send = async text => {
+      await page.locator(".tutor-rich-input").fill(text);
+      await page.getByRole("button", { name: "إرسال السؤال" }).click();
+    };
+    const board = page.locator(".teacher-board");
+    const question = "اشرح المشتقة على السبورة";
+    await send(question);
+    await board.locator(".is-writing").waitFor({ timeout: 6000 });
+    await page.locator('.nipras-companion[data-companion-state="speaking"]').waitFor({ timeout: 6000 });
+    assert.equal(await board.locator(".katex").count(), 1);
+    const words = await board.locator(".teacher-board-line").first().locator(".board-word").evaluateAll(
+      nodes => nodes.map(node => node.getBoundingClientRect().x)
+    );
+    assert.ok(words[0] > words[1], "Arabic words must flow right to left");
+    await board.getByRole("button", { name: "عرض الحل كاملاً" }).click();
+    await board.locator(".is-writing").waitFor({ state: "detached" });
+    await page.screenshot({ path: join(output, "board-desktop.png") });
+    await page.keyboard.press("Escape");
+    await board.waitFor({ state: "detached" });
+    await send("open the whiteboard");
+    await board.waitFor({ timeout: 3000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: join(output, "board-mobile.png") });
+    await board.getByRole("button", { name: "إيقاف صوت المعلم" }).click({ timeout: 3000 });
+    await board.getByRole("button", { name: "إعادة الشرح" }).waitFor({ timeout: 3000 });
+    await board.getByRole("button", { name: "إغلاق السبورة" }).click();
+    await page.locator('.nipras-companion[data-companion-state="ready"]').waitFor({ timeout: 3000 });
+    assert.deepEqual(questions, [{ content: question }]);
+    assert.deepEqual(spoken, [{ text: answer }]);
+  });
+});
+
+test("a suggested plot stays closed until requested and respects text-only follow-ups", async () => {
+  await journey("suggested-plot", { session: "student" }, async page => {
+    const board = { kind: "comparison", lines: ["$f(x)=x^2$", "$f'(1)=2$", "$\\int_0^2 x^2 dx=8/3$"],
+      a: 1, b: 0, c: 0, at: 1, from: 0, to: 2 };
+    await page.route("**/api/tutor/chats", route => route.fulfill({
+      json: route.request().method() === "POST" ? { chat: { id: "plot" } } : { chats: [] },
+    }));
+    let count = 0;
+    await page.route("**/api/tutor/chats/plot/messages", route => route.fulfill({
+      contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "done", answer: ++count === 1 ? "المشتقة تقيس الميل" : "الجواب الثاني", board }) + "\n",
+    }));
+    await page.goto(origin + "/ai-tutor");
+    const send = async text => {
+      await page.locator(".tutor-rich-input").fill(text);
+      await page.getByRole("button", { name: "إرسال السؤال" }).click();
+    };
+    await send("شو الفرق بين المشتقة والتكامل؟");
+    await page.getByText("المشتقة تقيس الميل", { exact: true }).first().waitFor({ timeout: 5000 });
+    assert.equal(await page.locator(".teacher-board").count(), 0);
+    assert.equal(await page.getByText("الوحدة الأولى: التفاضل", { exact: true }).count(), 0);
+    await send("افتح السبورة");
+    assert.equal(count, 1);
+    const plot = page.locator(".board-plot");
+    await plot.waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: "عرض الحل كاملاً" }).click();
+    assert.match(await plot.innerText(), /2\.667/);
+    assert.equal(await plot.locator(".plot-tangent circle").count(), 1);
+    assert.equal(await plot.locator(".plot-area").count(), 1);
+    assert.equal(await page.locator(".teacher-board .katex").count(), 3);
+    await page.locator(".teacher-board").screenshot({ path: join(output, "board-plot.png") });
+    await send("نص فقط");
+    await page.getByText("الجواب الثاني", { exact: true }).first().waitFor({ timeout: 4000 });
+    assert.equal(await plot.count(), 0);
+  });
+});
+
+test("creative whiteboard teaches with local scenes and requests pictures only on click", async () => {
+  await journey("creative-board", { session: "student" }, async page => {
+    const boards = [
+      { kind: "groups", icons: ["⭐"], quantities: [3, 4], lines: ["3 + 4 = 7"] },
+      { kind: "fraction", quantities: [3, 8], lines: ["$\\frac{3}{8}$"] },
+      { kind: "process", icons: ["🌊","☁","🌧"], labels: ["تبخر","تكاثف","هطول"], lines: [] },
+      { kind: "illustration", icons: ["🌵","💧"], labels: ["الساق","الماء"], lines: [],
+        scene: "Cactus in a desert with a cutaway showing water storage." },
+    ];
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/tutor/chats", route => route.fulfill({
+      json: route.request().method() === "POST" ? { chat: { id: "test" } } : { chats: [] },
+    }));
+    let requests = 0, index = 0;
+    await page.route("**/api/tutor/chats/test/messages", route => route.fulfill({
+      contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "done", answer: "مثال", board: boards[index++], imageEnabled: true }) + "\n",
+    }));
+    await page.goto(origin + "/ai-tutor");
+    const send = async text => {
+      await page.locator(".tutor-rich-input").fill(text);
+      await page.getByRole("button", { name: "إرسال السؤال" }).click();
+    };
+    await send("اشرح 3 + 4 على السبورة");
+    await page.locator(".lesson-set").first().waitFor({ timeout: 5000 });
+    assert.equal(await page.locator(".lesson-set small").count(), 7);
+    await send("٣ من ٨");
+    await page.locator(".lesson-fraction").waitFor({ timeout: 4000 });
+    assert.equal(await page.locator(".lesson-fraction i").count(), 3);
+    assert.equal(await page.locator(".lesson-fraction span").count(), 8);
+    await send("دورة الماء");
+    await page.getByText("هطول").waitFor({ timeout: 4000 });
+    const fixture = await page.locator(".lesson-steps").screenshot();
+    await page.route("**/api/tutor/chats/test/messages/*/image", route => {
+      requests++;
+      return route.fulfill({ contentType: "image/png", body: fixture });
+    });
+    await send("كيف يخزن الصبار الماء؟");
+    const create = page.getByRole("button", { name: "إنشاء صورة توضيحية" });
+    await create.waitFor({ timeout: 4000 });
+    assert.equal(requests, 0);
+    await create.click();
+    await page.locator(".lesson-image img").waitFor({ timeout: 4000 });
+    assert.equal(requests, 1);
+  });
+});
+
+test("finish saves the full whiteboard below its question and reopens it after reload", async () => {
+  await journey("save-board", { session: "student" }, async page => {
+    const question = "احسب متوسط الأطوال على السبورة";
+    const board = { kind: "steps", lines: ["$120 + 130 + 140 = 390$", "$390 \\div 3 = 130$", "متوسط الطول = 130 سم"] };
+    const answer = "نجمع الأطوال ثم نقسمها على ثلاثة.";
+    let saves = 0;
+    const saved = { id: "saved", title: question, messages: [
+      { id: "u", role: "user", content: question },
+      { id: "a", role: "assistant", content: answer, boardSnapshot: true, board },
+    ] };
+    await page.route("**/api/tutor/chats", route => route.fulfill({
+      json: route.request().method() === "POST" ? { chat: { id: "original" } } : { chats: saves ? [saved] : [] },
+    }));
+    await page.route("**/api/tutor/chats/original/messages", route => route.fulfill({
+      contentType: "application/x-ndjson",
+      body: [{ type: "meta", messageId: "answer" }, { type: "done", answer, board }].map(e => JSON.stringify(e)).join("\n") + "\n",
+    }));
+    await page.route("**/api/tutor/chats/original/messages/answer/board", route => {
+      saves++;
+      return route.fulfill({ json: { chatId: "saved" } });
+    });
+    await page.route("**/api/tutor/chats/saved", route => route.fulfill({ json: { chat: saved } }));
+    await page.route("**/api/tutor/speech", route => route.fulfill({
+      contentType: "audio/mpeg", path: resolve("public/audio/lesson-1-1/01-title.mp3"),
+    }));
+    await page.goto(origin + "/ai-tutor");
+    await page.locator(".tutor-rich-input").fill(question);
+    await page.getByRole("button", { name: "إرسال السؤال" }).click();
+    await page.locator(".teacher-board .is-writing").waitFor({ timeout: 5000 });
+    await page.locator(".board-finish").click({ timeout: 4000 });
+    await page.waitForURL("**/ai-tutor?chat=saved", { timeout: 5000 });
+    const copy = page.locator(".saved-board");
+    await copy.waitFor({ timeout: 5000 });
+    await page.reload();
+    await copy.waitFor({ timeout: 5000 });
+    assert.equal(await page.locator(".teacher-board").count(), 0);
+    assert.equal(await copy.locator(".katex").count(), 2);
+    assert.equal(await copy.locator(".teacher-board-line").count(), 3);
+    assert.equal(await copy.locator(".board-word").last().evaluate(el => getComputedStyle(el).getPropertyValue("--ink").trim()), "100%");
+    assert.equal(await page.locator(".tutor-user-message").innerText(), question);
+    assert.ok((await page.locator(".tutor-user-message").boundingBox()).y < (await copy.boundingBox()).y);
+    assert.equal(saves, 1);
+    await page.locator(".chat-message-content").screenshot({ path: join(output, "board-saved.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await copy.screenshot({ path: join(output, "board-saved-mobile.png") });
+    await page.screenshot({ path: join(output, "board-full-mobile.png") });
+    assert.ok((await page.locator(".nipras-companion").boundingBox()).y +
+      (await page.locator(".nipras-companion").boundingBox()).height <= (await copy.boundingBox()).y);
+    assert.ok(await copy.locator(".teacher-board-paper").evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+    assert.ok((await copy.boundingBox()).width <= 390);
   });
 });
 
