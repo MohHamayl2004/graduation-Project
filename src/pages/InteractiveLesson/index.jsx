@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import Sidebar from "../../components/layout/Sidebar";
@@ -15,6 +15,7 @@ import { lessonCaptions } from "../../data/interactive/captions";
 import LessonAvatar from "./LessonAvatar";
 import LessonTutor from "./LessonTutor";
 import VideoControls from "./VideoControls";
+import { tryEnterFullscreen } from "../../../shared/fullscreen.js";
 import "./lessonAvatar.css";
 
 const AVATAR_KEY = "nipras-lesson-avatar";
@@ -27,10 +28,15 @@ const readAvatarSetting = () => { try { return localStorage.getItem(AVATAR_KEY) 
 export default function InteractiveLesson({ lesson: given }) {
   const { id } = useParams();
   const lesson = given || (id ? interactiveLessons[id] : demoLesson);
+  return <LessonPlayer key={id || lesson?.code} id={id} lesson={lesson} />;
+}
+
+function LessonPlayer({ id, lesson }) {
   const youtube = useYouTubeLesson(lesson);
   const local = useVideoLesson(lesson);
   const isVideo = lesson?.source?.kind === "video";
-  const { state, shell, failed, fullscreen, expanded, toggleFullscreen, answer, resume, restart } = isVideo ? local : youtube;
+  const { state, failed, answer, resume, restart } = isVideo ? local : youtube;
+  const { shell, fullscreen, expanded, toggleFullscreen } = useLessonFullscreen();
   const hasVideo = isVideo ? Boolean(lesson.source.src) : Boolean(lesson?.source?.videoId);
   const answeredCount = Object.keys(state.answers).length;
   // The companion character needs the narration timings; only NIPRAS-made videos have them.
@@ -185,4 +191,47 @@ export default function InteractiveLesson({ lesson: given }) {
       </div>
     </div>
   );
+}
+
+function useLessonFullscreen() {
+  const shell = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => {
+      const active = document.fullscreenElement || document.webkitFullscreenElement;
+      setNativeFullscreen(Boolean(active && active === shell.current));
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const close = (event) => { if (event.key === "Escape") setExpanded(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [expanded]);
+
+  async function toggleFullscreen() {
+    if (!shell.current) return;
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    if (nativeFullscreen) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      try { await exit?.call(document); } catch { setExpanded(false); }
+      return;
+    }
+    // Fullscreen the shell so the question remains visible over either player.
+    if (!(await tryEnterFullscreen(shell.current))) setExpanded(true);
+  }
+
+  return { shell, fullscreen: nativeFullscreen || expanded, expanded, toggleFullscreen };
 }

@@ -220,3 +220,12 @@
   .leaf-solution { inset: 30px 6px 36px; }
   .solution-controls button { min-height: 40px; }
 }
+
+@media (max-width: 380px) {
+  .leaf-paper.leaf-graph { padding-block-start: 6px; }
+  .leaf-graph .leaf-running { margin-bottom: 4px; }
+  .leaf-graph .leaf-body > p { margin-block: 2px; }
+  .leaf-graph .leaf-body .leaf-equation.compact { margin-block: 2px; }
+  .leaf-graph .leaf-body h2 { margin-block: 0 2px; }
+  .leaf-graph .leaf-values { padding-block: 2px; }
+}

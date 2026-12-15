@@ -141,12 +141,16 @@ export function useTutorCharacter(state, token, options = {}) {
       error: latest.current.error,
     });
     bridge.current?.update();
-    if (!welcomed.current) {
+    if (!welcomed.current && token) {
+      try {
+        if (sessionStorage.getItem("nipras.waved") === "yes") return;
+        sessionStorage.setItem("nipras.waved","yes");
+      } catch { /* use ref */ }
       welcomed.current = true;
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         viewport.current?.getControllers()?.animation.greet();
     }
-  }, []);
+  }, [token]);
   const onFrame = useCallback(() => bridge.current?.update(), []);
   const interrupt = useCallback(() => {
     authorization.current.revoke(latest.current.messages);

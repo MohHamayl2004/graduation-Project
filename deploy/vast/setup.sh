@@ -17,16 +17,18 @@ BRANCH="${1:-main}"
 REPO="https://github.com/MohHamayl2004/graduation-Project.git"
 ROOT=/workspace/nipras
 APP="$ROOT/app"
-NODE_VERSION=v20.18.1
+NODE_VERSION=v24.19.0
 MODEL="${NIPRAS_TUTOR_MODEL:-qwen3.5:9b}"
 
 mkdir -p "$ROOT/logs"
 
 echo "== 1/6 Node.js"
-if ! command -v node >/dev/null 2>&1; then
+if ! command -v node >/dev/null 2>&1 || ! node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 19) ? 0 : 1)'; then
   curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" | tar -xJ -C /opt
   for bin in node npm npx; do ln -sf "/opt/node-$NODE_VERSION-linux-x64/bin/$bin" /usr/local/bin/$bin; done
 fi
+hash -r
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 20 || (major === 20 && minor < 19)) { console.error("NIPRAS requires Node.js 20.19 or later"); process.exit(1); }'
 node --version
 
 echo "== 2/6 Code ($BRANCH)"

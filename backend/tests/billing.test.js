@@ -1,8 +1,15 @@
+import {registerStudent} from "../services/registrationService.js";
+import {validateSignupInput} from "../validation/authValidation.js";
+// Billing fixtures include legacy inactive tiers no longer selectable at signup.
+async function billingFixture(app,input){
+ await registerStudent(validateSignupInput(input));
+ return request(app).post("/api/auth/login").send(input);
+}
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import request from "supertest";
 import { effectiveSubscription, activation, DAY_MS } from "../../shared/subscriptions.js";
 import { analyticsFilters, buildAnalytics, studentsCsv } from "../services/adminAnalytics.js";
@@ -78,8 +85,8 @@ test("real database billing: activation, retries, renewal, expiry, admin roles, 
     await connectTestDatabase(); await Promise.all([User.init(), Payment.init(), SchoolCoupon.init(), AdminEvent.init()]); await clearTestCollections();
     const app = createApp();
     const studentData = { fullName: "طالب الاشتراك", email: "billing@example.invalid", password: "Subscription-test-1", birthDate: "2008-04-10", stream: "scientific", city: "نابلس" };
-    const registered = await request(app).post("/api/auth/signup").send({ ...studentData, role: "admin" });
-    assert.equal(registered.status, 201); assert.equal(registered.body.user.role, "student"); assert.equal(registered.body.user.subscription.status, "FREE");
+    const registered = await billingFixture(app,{ ...studentData, role: "admin" });
+    assert.equal(registered.status, 200); assert.equal(registered.body.user.role, "student"); assert.equal(registered.body.user.subscription.status, "FREE");
     const token = registered.body.token; const studentId = registered.body.user._id;
     assert.equal((await verifyToken(token)).role, "student");
     assert.equal((await request(app).get("/api/admin/report").auth(token, { type: "bearer" })).status, 403);
@@ -145,7 +152,7 @@ test("real database billing: activation, retries, renewal, expiry, admin roles, 
     assert.equal(new Date(gift.body.user.subscription.expiresAt) - new Date(gift.body.user.subscription.startsAt), 365 * DAY_MS);
     assert.equal(await Payment.countDocuments(), 2);
     assert.equal((await request(app).post("/api/auth/login").send(studentData)).status, 200);
-    const removable = await request(app).post("/api/auth/signup").send({ ...studentData, email: "delete-me@example.invalid" });
+    const removable = await billingFixture(app,{ ...studentData, email: "delete-me@example.invalid" });
     const removableId = removable.body.user._id;
     await StudyPlan.create({ owner: removableId, title: "خطة اختبار الحذف" });
     await LearningAssessment.create({ owner: removableId, version: "test", answers: [] });
@@ -158,10 +165,10 @@ test("real database billing: activation, retries, renewal, expiry, admin roles, 
     assert.equal((await request(app).get("/api/auth/me").auth(removable.body.token, { type: "bearer" })).status, 401);
     assert.equal((await authAdmin(request(app).post(`/api/admin/students/${admin._id}/action`)).send({ action: "delete", confirmEmail: admin.email })).status, 404);
     assert.equal(await AdminEvent.countDocuments({ action: "delete", "details.deletedEmail": "delete-me@example.invalid" }), 1);
-    const pending = await request(app).post("/api/auth/signup").send({ ...studentData, email: "pending@example.invalid", subscriptionTier: "yearly" });
+    const pending = await billingFixture(app,{ ...studentData, email: "pending@example.invalid", subscriptionTier: "yearly" });
     assert.equal(pending.body.user.subscription.canAccess, false); assert.equal(pending.body.user.subscription.startsAt, null);
     assert.equal((await request(app).get("/api/study-plan/plans").auth(pending.body.token, { type: "bearer" })).status, 403);
-    const trial = await request(app).post("/api/auth/signup").send({ ...studentData, email: "queued-trial@example.invalid" });
+    const trial = await billingFixture(app,{ ...studentData, email: "queued-trial@example.invalid" });
     const trialExpiry = trial.body.user.subscription.expiresAt;
     const queued = await request(app).post("/api/billing/demo-payment").auth(trial.body.token, { type: "bearer" }).send({ tier: "yearly", key: crypto.randomUUID() });
     assert.equal(queued.status, 200); assert.equal(queued.body.user.subscription.status, "FREE");

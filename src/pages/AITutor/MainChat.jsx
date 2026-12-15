@@ -102,7 +102,7 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
             {error && <p className="mx-auto mt-3 w-full max-w-[900px] text-sm text-error" role="alert">{error}</p>}
             {speech?.speechError && <p className="mx-auto mt-2 w-full max-w-[900px] text-sm text-warning" role="status">{speech.speechError}</p>}
 
-            <Composer text={draft} onTextChange={onDraftChange} inputRef={composerRef} busy={busy} onSend={send} onStop={stop} showStarters={messages.length === 0} />
+            <Composer text={draft} onTextChange={onDraftChange} wrapperRef={composerRef} busy={busy} onSend={send} onStop={stop} showStarters={messages.length === 0} />
           </>
         )}
       </section>

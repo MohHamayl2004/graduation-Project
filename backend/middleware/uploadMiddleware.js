@@ -1,46 +1,37 @@
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
+import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const uploadDirectory = path.join(__dirname, "..", "uploads");
+export const uploadDirectory = path.join(__dirname, "..", "uploads");
 
-const allowedMimeTypes = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "text/plain",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+const extensionsByMime = new Map([
+  ["application/pdf", ".pdf"],
+  ["image/jpeg", ".jpg"],
+  ["image/png", ".png"],
+  ["image/webp", ".webp"],
+  ["text/plain", ".txt"],
+  ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"]
 ]);
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDirectory);
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
-  }
-});
+export function createMaterialUpload(directory = uploadDirectory) {
+  const storage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      mkdir(directory, { recursive: true }).then(() => cb(null, directory), cb);
+    },
+    filename: (_req, file, cb) => {
+      cb(null, `${Date.now()}-${crypto.randomUUID()}${extensionsByMime.get(file.mimetype)}`);
+    }
+  });
+  const maxFileSizeMb = Number(process.env.MAX_FILE_SIZE_MB || 20);
+  return multer({
+    storage,
+    fileFilter: (_req, file, cb) => cb(null, extensionsByMime.has(file.mimetype)),
+    limits: { fileSize: maxFileSizeMb * 1024 * 1024 }
+  });
+}
 
-const fileFilter = (_req, file, cb) => {
-  if (!allowedMimeTypes.has(file.mimetype)) {
-    cb(new Error("نوع الملف غير مدعوم"));
-    return;
-  }
-
-  cb(null, true);
-};
-
-const maxFileSizeMb = Number(process.env.MAX_FILE_SIZE_MB || 20);
-
-export const uploadMaterialFile = multer({
-  storage,
-  fileFilter,
-  limits: {
-    fileSize: maxFileSizeMb * 1024 * 1024
-  }
-});
+export const uploadMaterialFile = createMaterialUpload();

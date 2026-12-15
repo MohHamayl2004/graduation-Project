@@ -18,7 +18,7 @@ export default function Logo({ variant = "color", height = 36, showWordmark = tr
     <Link
       to={to}
       onClick={onClick}
-      aria-label={to === "/dashboard" ? "الانتقال إلى لوحة الطالب" : "الانتقال إلى الصفحة الرئيسية"}
+      aria-label={to === "/dashboard" ? "نبراس، الانتقال إلى لوحة الطالب" : "نبراس، الانتقال إلى الصفحة الرئيسية"}
       className={`flex cursor-pointer items-center gap-2.5 ${className}`}
     >
       {failed ? (

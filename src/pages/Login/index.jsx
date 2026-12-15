@@ -1,3 +1,4 @@
+import GoogleAccess from "../GoogleAccess";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, BookOpen, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, Sigma, Sparkles } from "lucide-react";
@@ -37,7 +38,7 @@ export default function Login() {
       const response = await login({ email, password });
       signIn(response);
       setError("");
-      navigate(response.user.role === "admin" ? "/admin" : !response.user.subscription?.canAccess || !response.user.city ? "/subscription" : "/dashboard");
+      navigate(response.user.role === "admin" ? "/admin" : "/dashboard");
     } catch (requestError) {
       setError(requestError.message || t("login.errorInvalid"));
     } finally { setSubmitting(false); }
@@ -56,7 +57,7 @@ export default function Login() {
             <div><label htmlFor="password">{t("login.passwordLabel")}</label><div className="login-input-wrap"><LockKeyhole size={19} aria-hidden="true" /><input id="password" type={showPassword ? "text" : "password"} dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("login.passwordPlaceholder")} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} autoComplete="current-password" /><button type="button" className="login-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div>
             <p id={errorId} role={error ? "alert" : undefined} className="login-error min-h-12">{error || "\u00a0"}</p>
             <button className="duo-press duo-primary" type="submit" disabled={submitting}>{submitting ? "جارٍ تسجيل الدخول…" : t("login.signInButton")} <ArrowRight size={19} className="rtl:-scale-x-100" /></button>
-          </form>
+          </form><GoogleAccess/>
           <p className="login-signup">لستَ لديك حساب؟ <button type="button" onClick={() => navigate("/signup")}>أنشئ حسابًا مجانًا</button></p>
         </div>
       </section>

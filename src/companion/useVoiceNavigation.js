@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { effectiveSubscription } from "../../shared/subscriptions.js";
+import { skipSubscriptionCheck } from "../utils/subscriptionAccess.js";
 import { canTeacherNavigate } from "./teacherPolicy.js";
 import { planVoiceAction, currentVoiceQuestion } from "./voiceActions.js";
 
@@ -51,7 +52,7 @@ export function useVoiceNavigation({
       const action = planVoiceAction(command, {
         allowed:
           Boolean(current.auth?.user) &&
-          effectiveSubscription(current.auth.user).canAccess,
+          (skipSubscriptionCheck || effectiveSubscription(current.auth.user).canAccess),
         pathname: current.pathname,
         question: currentVoiceQuestion(document),
       });
@@ -79,6 +80,9 @@ export function useVoiceNavigation({
         return;
       }
       if (action.type === "navigate" && canTeacherNavigate(action.to)) {
+        if (current.settings.gestures !== false) {
+          current.character.viewport.current?.pointAtElement();
+        }
         navigate(action.to);
         setNotice(action.confirmation);
       }

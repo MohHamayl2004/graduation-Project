@@ -49,10 +49,10 @@ export function createVideoRouter({ plans = catalog, attempts = VideoAttempt, gu
         saved = await attempts.findOneAndUpdate({ ...filter, updatedAt:existing.updatedAt }, {
           $set: { ...result, answer:result.answer || '', correct:result.correct ?? false, feedback:result.feedback || '' },
           $push: { history: { answer:existing.answer, correct:existing.correct, feedback:existing.feedback, status:existing.status, at:existing.updatedAt } },
-        }, { new:true }).lean();
+        }, { returnDocument: 'after' }).lean();
         if (!saved) saved = await attempts.findOne(filter).lean();
       } else {
-        saved = await attempts.findOneAndUpdate(filter, { $setOnInsert: result }, { upsert:true, new:true }).lean();
+        saved = await attempts.findOneAndUpdate(filter, { $setOnInsert: result }, { upsert:true, returnDocument: 'after' }).lean();
       }
     } catch (error) {
       if (error.code !== 11000) throw error;

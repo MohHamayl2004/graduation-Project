@@ -4,6 +4,7 @@
 <body><h1>Lesson 1-1 browser verification</h1><p>Isolated UI fixture; progress callbacks are recorded locally. No backend requests.</p><pre id="results">Running…</pre><div id="frames"></div>
 <script type="module">
 import {lesson11Questions} from '/src/pages/Lesson/content/lesson11Questions.js';
+import {fitBookStage} from '/shared/lessonFlipbook.js';
 const output=document.querySelector('#results');
 const lines=[];
 const report=text=>{lines.push(text);output.textContent=lines.join('\n')};
@@ -27,18 +28,23 @@ for(const [width,height] of [[1366,768],[1920,1080],[390,844],[360,640]].filter(
   screenFits();check(visible().length===(width>=680?2:1),'Wrong page orientation');
   const sidebar=doc.querySelector('#app-sidebar');check(sidebar,'Right sidebar is missing');
   if(width>=1024){
-    const slot=doc.querySelector('.app-sidebar-slot'),stage=doc.querySelector('.living-stage');
+    const stage=doc.querySelector('.living-stage'),engine=doc.querySelector('.living-engine');
     const sRect=sidebar.getBoundingClientRect(),bRect=doc.querySelector('.living-engine').getBoundingClientRect();
     check(sRect.width>=70&&sRect.left>=bRect.right-1,'Sidebar overlaps or is mispositioned beside the book');
-    const collapsedBookWidth=bRect.width;
+    const collapsedStageWidth=stage.clientWidth;
+    const bookFitsStage=()=>{
+      const expected=fitBookStage(stage.clientWidth,stage.clientHeight);
+      const actual=engine.getBoundingClientRect();
+      return Math.abs(actual.width-expected.width)<2&&Math.abs(actual.height-expected.height)<2;
+    };
     const navBtn=sidebar.querySelector('nav button');navBtn.focus();await settle(win);
     await until(()=>sidebar.getAttribute('data-collapsed')==='false','Sidebar did not expand on focus');
-    await until(()=>Math.abs(doc.querySelector('.living-engine').getBoundingClientRect().width-collapsedBookWidth)>20,'Book did not resize when sidebar expanded');
+    await until(()=>stage.clientWidth<collapsedStageWidth-100&&bookFitsStage(),'Book did not fit the reduced stage after sidebar expansion');
     const expSidebar=sidebar.getBoundingClientRect(),expBook=doc.querySelector('.living-engine').getBoundingClientRect();
     check(expSidebar.left>=expBook.right-1,'Expanded sidebar overlaps the book');
     navBtn.blur();stage.focus();await settle(win);
     await until(()=>sidebar.getAttribute('data-collapsed')==='true','Sidebar did not collapse on blur');
-    await until(()=>Math.abs(doc.querySelector('.living-engine').getBoundingClientRect().width-collapsedBookWidth)<2,'Book did not restore size when sidebar collapsed');
+    await until(()=>Math.abs(stage.clientWidth-collapsedStageWidth)<2&&bookFitsStage(),'Book did not fit the restored stage after sidebar collapse');
   }
   await go(3);const graphLeaf=doc.querySelector('[data-leaf-id="secant"]:not([data-animation-copy])');
   check(graphLeaf.getAttribute('aria-hidden')==='false',`Graph page not visible; selected=${nav.value}, visible=${visible().map(leaf=>leaf.dataset.leafId).join(',')}, engine=${JSON.stringify(win.bookEngines.map(engine=>({state:engine.getState(),orientation:engine.getOrientation(),index:engine.getCurrentPageIndex(),bounds:engine.getBoundsRect()})))}`);screenFits();

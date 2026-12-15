@@ -1,8 +1,8 @@
+import learningRoutes from "./routes/learningRoutes.js";
 import cors from "cors";
 import express from "express";
-import path from "path";
-import { fileURLToPath } from "url";
 import { errorHandler, notFound } from "./middleware/errorMiddleware.js";
+import { createMaterialDownload } from "./controllers/materialController.js";
 import createAuthRouter from "./routes/authRoutes.js";
 import materialRoutes from "./routes/materialRoutes.js";
 import schoolRoutes from "./routes/schoolRoutes.js";
@@ -18,8 +18,6 @@ import billingRoutes from "./routes/billingRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import { featureAccess } from "./middleware/subscriptionMiddleware.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 // CORS_ORIGINS=https://mohhamayl2004.github.io (comma-separated) limits the
 // browsers that may call the API to the published site. Unset, any origin
 // may - which is what local development and the LAN setup rely on.
@@ -30,9 +28,10 @@ export function corsOptions(env = process.env) {
 
 export function createApp() {
   const app = express();
+  app.use((_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
   app.use(cors(corsOptions()));
   app.use(express.json());
-  app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+  app.get("/uploads/:filename", ...featureAccess, createMaterialDownload());
   app.get("/", (_req, res) => res.send("NIPRAS API is running"));
   app.use("/api/auth", createAuthRouter());
   app.use("/api/billing", billingRoutes);
@@ -43,6 +42,7 @@ export function createApp() {
   app.use("/api/tutor/speech", ...featureAccess, speechRoutes);
   app.use("/api/tutor", ...featureAccess, tutorRoutes);
   app.use("/api/study-plan", ...featureAccess, studyPlanRoutes);
+  app.use("/api/learning", ...featureAccess, learningRoutes);
   app.use("/api/progress", ...featureAccess, progressRoutes);
   app.use("/api/lesson-books", ...featureAccess, lessonBooksRoutes);
   app.use('/api/math-unit', ...featureAccess, mathUnitRoutes);

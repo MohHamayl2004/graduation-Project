@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Eye,
@@ -13,9 +13,8 @@ import {
   BookOpen,
   Grip,
 } from "lucide-react";
-import VideoTeacher from "../character-engine/VideoTeacher.jsx";
+import TeacherAvatar from "../character-engine/TeacherAvatar.jsx";
 import { mascotConfig } from "../config/mascotConfig.js";
-import { useTutorCompanion } from "./TutorCompanionContext.jsx";
 import { useCompanionVoice } from "./useCompanionVoice.js";
 import {
   clampPosition,
@@ -26,12 +25,12 @@ import {
 import "./companion.css";
 import { canTeacherNavigate, TEACHER_LESSONS_ROUTE } from "./teacherPolicy.js";
 
-const positionKey = "nipras.companion.position.v1";
+
 const viewport = () => ({
   width: window.innerWidth,
   height: window.innerHeight,
 });
-function initialPosition() {
+function initialPosition(positionKey) {
   try {
     const value = JSON.parse(localStorage.getItem(positionKey));
     if (value && Number.isFinite(value.x) && Number.isFinite(value.y))
@@ -39,8 +38,9 @@ function initialPosition() {
   } catch {}
   return { x: 16, y: 80 };
 }
-export default function FloatingTeacher() {
+export default function FloatingTeacher({ companion }) {
   const {
+    positionKey,
     chat,
     character,
     settings,
@@ -48,13 +48,15 @@ export default function FloatingTeacher() {
     token,
     eligible,
     menuRequest,
+    tutorComposerTop,
     voiceNavigation,
-  } = useTutorCompanion();
+  } = companion;
   const navigate = useNavigate(),
     host = useRef(null),
     panel = useRef(null),
     drag = useRef(null),
-    position = useRef(initialPosition());
+    preferredPosition = useRef(initialPosition(positionKey)),
+    position = useRef(preferredPosition.current);
   const [menu, setMenu] = useState(false),
     [showSettings, setShowSettings] = useState(false),
     [menuPoint, setMenuPoint] = useState({ x: 8, y: 8 }),
@@ -67,34 +69,41 @@ export default function FloatingTeacher() {
       : settings.mode === "focused"
         ? Math.min(320, settings.size * 1.25)
         : settings.size;
+  const verticalLimit = tutorComposerTop == null
+    ? window.innerHeight
+    : Math.min(window.innerHeight, Math.max(60, tutorComposerTop));
   const size = {
     width: Math.min(width, window.innerWidth - 16),
-    // The video teacher is a waist-up portrait (4:5).
-    height: Math.min(width * 1.25 + 42, window.innerHeight - 16),
+    // The teacher is a waist-up portrait (4:5).
+    height: Math.min(width * 1.25 + 42, verticalLimit - 16),
   };
   const dimensions = useRef(size);
   dimensions.current = size;
   const update = (patch) =>
     setSettings((current) => ({ ...current, ...patch }));
   const place = useCallback((point, persist = false) => {
-    const next = clampPosition(point, viewport(), dimensions.current);
+    const bounds = viewport();
+    if (tutorComposerTop != null) bounds.height = Math.min(bounds.height, Math.max(60, tutorComposerTop));
+    const next = clampPosition(point, bounds, dimensions.current);
     position.current = next;
     if (host.current)
       host.current.style.transform = `translate3d(${next.x}px,${next.y}px,0)`;
-    if (persist)
+    if (persist) {
+      preferredPosition.current = next;
       try {
         localStorage.setItem(positionKey, JSON.stringify(next));
       } catch {}
-  }, []);
-  useEffect(() => {
-    place(position.current);
+    }
+  }, [tutorComposerTop]);
+  useLayoutEffect(() => {
+    place(preferredPosition.current);
     const resize = () => {
-      place(position.current, true);
+      place(preferredPosition.current, tutorComposerTop == null);
       setMenu(false);
     };
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [place, size.width, size.height]);
+  }, [place, size.width, size.height, tutorComposerTop]);
   const openMenu = useCallback(() => {
     const p = position.current;
     setMenuPoint({
@@ -320,7 +329,7 @@ export default function FloatingTeacher() {
   if (!eligible)
     return (
       <div className="nipras-companion-offscreen" aria-hidden="true">
-        <VideoTeacher
+        <TeacherAvatar
           ref={character.viewport}
           onReady={character.onReady}
           onFrame={frame}
@@ -357,7 +366,7 @@ export default function FloatingTeacher() {
           }}
           aria-label="اسحب المعلم بزر الفأرة الأيسر لتحريكه؛ الزر الأيمن لفتح القائمة"
         >
-          <VideoTeacher
+          <TeacherAvatar
             ref={character.viewport}
             reducedMotion={settings.motion === 0 ? true : undefined}
             className="nipras-companion-canvas"
@@ -386,6 +395,7 @@ export default function FloatingTeacher() {
       {settings.mode === "hidden" && (
         <button
           className="nipras-companion-restore"
+          style={tutorComposerTop == null ? undefined : { bottom: Math.max(18, window.innerHeight - tutorComposerTop + 8) }}
           onClick={() => update({ mode: "floating" })}
           aria-label="إظهار المعلم"
         >

@@ -16,6 +16,7 @@ const sourceSchema = new mongoose.Schema(
 
 const aiChatMessageSchema = new mongoose.Schema(
   {
+    studyLessonId: String,
     role: {
       type: String,
       enum: ["user", "assistant", "system"],

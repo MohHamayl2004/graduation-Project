@@ -1,0 +1,56 @@
+name: Quality checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  local-quality:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017/tcp
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npx --no-install playwright install --with-deps chrome
+      - run: npm run quality
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Test persistence on temporary MongoDB
+        working-directory: backend
+        run: node --test --test-concurrency=1 --test-name-pattern 'database|real database' tests/*.test.js
+        env:
+          NODE_ENV: test
+          MONGO_URI_TEST: mongodb://127.0.0.1:${{ job.services.mongo.ports[27017] }}/nipras_book_test_${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-audit
+          path: .local/browser/
+          if-no-files-found: ignore

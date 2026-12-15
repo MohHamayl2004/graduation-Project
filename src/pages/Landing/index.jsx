@@ -87,7 +87,7 @@ export default function Landing() {
     <div className="public-theme landing-theme app-min-screen bg-surface text-ink">
       <header className="sticky top-0 z-30 border-b border-border bg-surface-raised/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between px-5 py-4 sm:px-6 lg:px-8">
-          <Logo height={28} />
+          <Logo className="school-brand" height={28} />
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-ink-muted lg:flex">
             {navLinks.map((link) => (
@@ -248,7 +248,7 @@ export default function Landing() {
               </div>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">المنتج</h4>
+              <h2 className="text-sm font-semibold tracking-wide">المنتج</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>المعلّم الذكي</li>
                 <li>إنشاء الاختبارات</li>
@@ -257,7 +257,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">المصادر</h4>
+              <h2 className="text-sm font-semibold tracking-wide">المصادر</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>دليل الاستخدام</li>
                 <li>مركز المساعدة</li>
@@ -266,7 +266,7 @@ export default function Landing() {
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-semibold tracking-wide">قانوني</h4>
+              <h2 className="text-sm font-semibold tracking-wide">قانوني</h2>
               <ul className="mt-4 space-y-2 text-sm text-white/75">
                 <li>سياسة الخصوصية</li>
                 <li>شروط الاستخدام</li>

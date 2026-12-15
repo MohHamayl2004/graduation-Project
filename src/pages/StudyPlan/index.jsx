@@ -1,148 +1,239 @@
-import { useEffect, useState, useRef } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Atom, BookOpen, Calculator, FlaskConical, MapPin } from "lucide-react";
 import Sidebar from "../../components/layout/Sidebar";
-import Navbar from "../../components/layout/Navbar";
-import Footer from "../../components/layout/Footer";
-import Card from "../../components/common/Card";
-import Button from "../../components/common/Button";
-import { useAuth } from "../../context/AuthContext";
-import { apiRequest } from "../../services/api";
-import { emptyVarkAnswers, varkQuestions, VARK_LABELS, VARK_VERSION } from "../../../shared/varkQuestionnaire";
-import SavedPlans from "./SavedPlans";
+import { useLearning } from "../../hooks/useLearning";
+import { subjectsFor, week, days } from "../../../shared/learningMap";
+import { streamLabel } from "../../../shared/academicStreams";
+import "./map.css";
 
-export default function StudyPlan() {
-  const { auth } = useAuth();
-  const [answers, setAnswers] = useState(emptyVarkAnswers);
-  const [cursor, setCursor] = useState(0);
-  const [assessment, setAssessment] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [savedNotice, setSavedNotice] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [reload, setReload] = useState(0);
-  const heading = useRef(null);
-  const token = auth.token;
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-    apiRequest("/study-plan/assessment", { headers: { Authorization: `Bearer ${token}` } })
-      .then(({ assessment: saved }) => {
-        if (cancelled) return;
-        if (saved && saved.version !== VARK_VERSION) throw new Error("نسخة الاستبيان المحفوظة مختلفة. تواصل مع الدعم قبل المتابعة.");
-        setAssessment(saved);
-        setAnswers(saved?.answers || emptyVarkAnswers());
-        setCursor(saved?.cursor || 0);
-        setLoading(false);
-      }).catch((e) => { if (!cancelled) setError(e.message); });
-    return () => { cancelled = true; };
-  }, [token, reload]);
-
-  async function save(nextCursor, complete = false) {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    setSavedNotice("");
-    try {
-      const { assessment: saved } = await apiRequest("/study-plan/assessment", {
-        method: "PUT", headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ version: VARK_VERSION, answers, cursor: nextCursor, complete })
-      });
-      setAssessment(saved);
-      setCursor(nextCursor);
-      setSavedNotice("تم حفظ إجاباتك. تقدر ترجع وتكمل لاحقًا.");
-      if (complete) setEditing(false);
-      heading.current?.focus();
-    } catch (e) { setError(e.message); }
-    finally { setSaving(false); }
-  }
-
-  const question = varkQuestions[cursor];
-  const answered = answers.filter((choices) => choices.length).length;
-  const finished = assessment?.completedAt && !editing;
-  const toggle = (id) => {
-    setSavedNotice("");
-    setAnswers((previous) => previous.map((choices, i) => i !== cursor ? choices : choices.includes(id) ? choices.filter((c) => c !== id) : [...choices, id]));
-  };
-
+function Track({ subject, start, choose }) {
+  const [unit, setUnit] = useState(() =>
+    subject.units.find((u) => u.lessons.some((l) => l.id === start && start !== subject.lessons[0].id)),
+  );
+  const current = subject.lessons.find((l) => l.id === start);
+  const Icon =
+    { math: Calculator, artsMath: Calculator, physics: Atom, chemistry: FlaskConical }[subject.id] ||
+    BookOpen;
+  const earlier = (l) => current && subject.lessons.indexOf(l) < subject.lessons.indexOf(current);
   return (
-    <div className="app-screen bg-surface text-ink">
-      <div className="mx-auto flex h-full max-w-[1600px]">
-        <Sidebar activeItem="studyPlan" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Navbar searchPlaceholder="ابحث في موادك..." showNotificationDot mobileCompact />
-          <main className="min-h-0 flex-1 overflow-y-auto px-5 py-7 sm:px-8" dir="rtl">
-            <div className="mx-auto max-w-3xl">
-              <h1 className="font-display text-4xl font-semibold sm:text-5xl">الخطة الدراسية</h1>
-              <p className="mt-2 text-ink-muted">{finished ? "رتّب أيامك، وحدد وقتك والمواد والدروس المناسبة إلك." : "الخطوة الأولى: نتعرّف على تفضيلاتك في التعلّم."}</p>
-              {error && <div role="alert" className="mt-5 rounded-md border border-error/30 bg-error-tint p-4 text-error">{error}</div>}
-              {loading ? (
-                <div className="mt-6" role="status">
-                  {error ? <Button onClick={() => setReload((v) => v + 1)}>إعادة المحاولة</Button> : "جاري تحميل الاستبيان…"}
-                </div>
-              ) : finished ? (
-                <>
-                <details className="mt-5 rounded-lg border border-border bg-surface-raised p-4">
-                  <summary className="cursor-pointer font-semibold text-primary">نتيجة استبيان التعلّم — عرض ومراجعة</summary>
-                <div className="mt-4">
-                  <CheckCircle2 className="text-accent" size={32} />
-                  <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-3xl font-semibold">تم حفظ إجاباتك</h2>
-                  <p className="mt-2 text-ink-muted">هذه درجاتك حسب جدول الاستبيان. قد تفضّل أكثر من طريقة، ولا توجد إجابات صحيحة أو خاطئة.</p>
-                  <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {Object.entries(VARK_LABELS).map(([key, label]) => (
-                      <div key={key} className="rounded-lg border border-border bg-surface-alt p-4 text-center">
-                        <dt className="text-sm text-ink-muted">{label} ({key})</dt>
-                        <dd className="mt-2 text-3xl font-semibold text-primary">{assessment.scores[key]}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="mt-5 text-sm text-ink-muted">أجبت عن {answered} من {varkQuestions.length} سؤالًا. تفضيلاتك قابلة للتغيير، والنتيجة ليست تقييمًا لقدراتك.</p>
-                  <Button variant="outline" className="mt-6" onClick={() => { setEditing(true); setCursor(0); }}>مراجعة إجاباتي</Button>
-                </div>
-                </details>
-                <SavedPlans token={token} />
-                </>
-              ) : (
-                <Card padding="lg" className="mt-6">
-                  <h2 className="font-display text-2xl font-semibold">استبيان فارك — كيف أتعلم بشكل أفضل</h2>
-                  <p className="mt-2 text-sm leading-7 text-ink-muted">اختر الإجابة التي تشرح اختيارك الأفضل. يمكنك اختيار أكثر من إجابة، واترك السؤال الذي لا ينطبق عليك دون إجابة.</p>
-                  <p className="mt-3 text-xs text-ink-faint">تُحفظ اختياراتك عند الانتقال بين الأسئلة أو الضغط على حفظ والمتابعة لاحقًا.</p>
-                  <div className="mt-6 flex justify-between text-sm text-ink-muted">
-                    <span>السؤال {cursor + 1} من {varkQuestions.length}</span>
-                    <span>أجبت عن {answered}</span>
-                  </div>
-                  <div role="progressbar" aria-label="التقدّم في الاستبيان" aria-valuemin={0} aria-valuemax={16} aria-valuenow={cursor + 1} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-alt">
-                    <div className="h-full bg-primary transition-all" style={{ width: `${(cursor + 1) / 16 * 100}%` }} />
-                  </div>
-                  <fieldset disabled={saving} className="mt-7">
-                    <legend ref={heading} tabIndex={-1} className="mb-5 text-xl font-semibold leading-9">{question.text}</legend>
-                    <div className="space-y-3">
-                      {question.options.map((option) => (
-                        <label key={option.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${answers[cursor].includes(option.id) ? "border-primary bg-primary-tint" : "border-border bg-surface-raised hover:bg-surface-alt"}`}>
-                          <input type="checkbox" className="mt-1.5 h-4 w-4 shrink-0 accent-primary" checked={answers[cursor].includes(option.id)} onChange={() => toggle(option.id)} />
-                          <span className="leading-7">{option.text}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-                    <Button variant="outline" disabled={saving || cursor === 0} onClick={() => save(cursor - 1)}><ArrowRight size={16} /> السابق</Button>
-                    <Button disabled={saving} onClick={() => save(cursor === 15 ? cursor : cursor + 1, cursor === 15)}>
-                      {saving ? "جاري الحفظ…" : cursor === 15 ? "إنهاء الاستبيان وحفظ النتيجة" : answers[cursor].length ? "التالي" : "تخطي السؤال"}<ArrowLeft size={16} />
-                    </Button>
-                  </div>
-                  <Button variant="ghost" className="mt-3" disabled={saving} onClick={() => save(cursor)}>حفظ والمتابعة لاحقًا</Button>
-                  {savedNotice && <p role="status" className="mt-2 text-sm text-accent">{savedNotice}</p>}
-                </Card>
-              )}
-              <p className="mt-5 text-xs text-ink-faint">VARK © VARK Learn Limited — الأسئلة وجدول الدرجات من نسخة الاستبيان العربية المرفقة.</p>
-            </div>
-          </main>
-          <Footer brand />
-        </div>
+    <article className="path-card">
+      <h2>
+        <Icon />
+        {subject.title}
+      </h2>
+      <div className="path-options">
+        <button
+          aria-pressed={!!current && !unit}
+          onClick={() => {
+            setUnit(null);
+            choose(subject.lessons[0].id);
+          }}
+        >
+          أبدأ من الصفر
+        </button>
+        <button
+          aria-pressed={!!unit}
+          onClick={() => setUnit(subject.units.find((u) => u.id === current?.unitId) || subject.units[0])}
+        >
+          أكمّل من وين وصلت
+        </button>
       </div>
+      <div className="path-rail">
+        {subject.units.map((u, i) => (
+          <button
+            key={u.id}
+            aria-pressed={unit === u}
+            onClick={() => setUnit(u)}
+            className={current?.unitId === u.id ? "here" : earlier(u.lessons.at(-1)) ? "prior" : ""}
+          >
+            <b>{current?.unitId === u.id ? <MapPin size={20} /> : earlier(u.lessons.at(-1)) ? "✓" : i + 1}</b>
+            {u.name}
+            <small>
+              {current?.unitId === u.id ? "البداية" : earlier(u.lessons.at(-1)) ? "سابق" : "قادمة"}
+            </small>
+          </button>
+        ))}
+      </div>
+      {unit && (
+        <label>
+          أول درس في {unit.name}
+          <select value={unit.id === current?.unitId ? start : ""} onChange={(e) => choose(e.target.value)}>
+            <option value="" disabled>
+              اختر درسًا
+            </option>
+            {unit.lessons.map((l) => (
+              <option key={l.id} value={l.id}>
+                {earlier(l) ? "✓ سابق · " : ""}
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p>{current ? "أبدأ من " + current.unit + " · " + current.label : "حدّد نقطة البداية"}</p>
+      {current && earlier(subject.lessons[0]) && (
+        <p className="text-green-800">
+          ✓ {subject.lessons.indexOf(current)} دروس سابقة حسب تصريحك، خارج حساب الإنجاز
+        </p>
+      )}
+    </article>
+  );
+}
+function Builder({ data, save, user }) {
+  const [subjects] = useState(() => subjectsFor(user.stream));
+  const [starts, setStarts] = useState(data.plan?.starts || {});
+  const [budgets, setBudgets] = useState(data.plan?.budgets || [60, 0, 60, 0, 60, 0, 0]);
+  const [hour, setHour] = useState(data.plan?.hour || "16:00");
+  const [dirty, setDirty] = useState(!data.plan),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  const sessions = dirty ? week(subjects, starts, budgets, hour, data.done) : data.plan.sessions;
+  const count = subjects.filter((s) => starts[s.id]).length;
+  function change() {
+    setDirty(true);
+    setMessage("");
+  }
+  async function submit() {
+    setBusy(true);
+    try {
+      await save({ starts, budgets, hour });
+      setDirty(false);
+      setMessage("✓ اعتُمدت خطتك");
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <h1>خريطة دراستك</h1>
+      <p>
+        {streamLabel(user.stream)} · أعددت {count} من {subjects.length} مواد متاحة
+      </p>
+      <p className="my-3 text-sm">
+        تغطية جزئية من{" "}
+        <a href="https://www.moe.edu.ps/class12/books" className="underline">
+          كتب الوزارة ٢٠٢٥
+        </a>
+        . لم تُحسم متطلبات فوج ٢٠٢٦–٢٠٢٧ والاختيارات. استخدم كتاب فوجك للتأكد.
+      </p>
+      {!subjects.length ? (
+        <p>لم نوثّق كتب هذا الفرع بعد.</p>
+      ) : (
+        <fieldset disabled={busy} className="path-layout">
+          <div className="grid min-w-0 gap-5">
+            <a className="lg:hidden" href="#preview">
+              معاينة الأسبوع · {sessions.length} جلسات ↓
+            </a>
+            {subjects.map((s) => (
+              <Track
+                subject={s}
+                key={s.id}
+                start={starts[s.id]}
+                choose={(id) => {
+                  change();
+                  setStarts({ ...starts, [s.id]: id });
+                }}
+              />
+            ))}
+          </div>
+          <aside className="path-preview" id="preview">
+            <section className="path-card">
+              <h2>وقتك هذا الأسبوع</h2>
+              <label>
+                وقت البداية بتوقيت فلسطين
+                <input
+                  type="time"
+                  value={hour}
+                  onChange={(e) => {
+                    change();
+                    setHour(e.target.value);
+                  }}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2 my-4">
+                {days.map((day, i) => (
+                  <label key={day}>
+                    {day}
+                    <select
+                      value={budgets[i]}
+                      onChange={(e) => {
+                        change();
+                        setBudgets(budgets.map((n, j) => (i === j ? Number(e.target.value) : n)));
+                      }}
+                    >
+                      {Array.from({ length: 13 }, (_, k) => (
+                        <option key={k} value={30 * k}>
+                          {k ? k * 30 + " د" : "راحة"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <p>٣٠ دقيقة تقديرية لكل درس. تُستبعد الدروس المنجزة من الجدول الجديد.</p>
+              <button
+                className="path-save"
+                disabled={count !== subjects.length || !sessions.length || !dirty}
+                onClick={submit}
+              >
+                {busy ? "حفظ…" : "اعتمد خطتي"}
+              </button>
+              <p role="status">{message}</p>
+              {!dirty && <button onClick={change}>إعداد أسبوع جديد</button>}
+              <details open>
+                <summary>
+                  {dirty ? "معاينة الأسبوع" : "الأسبوع المعتمد"} · {sessions.length} جلسات
+                </summary>
+                {!sessions.length && <p>اختر بداية ومهلة ٣٠ دقيقة على الأقل تنتهي قبل منتصف الليل.</p>}
+                {sessions.map((s) => (
+                  <div key={s.id} className="path-session">
+                    <small>
+                      {s.day} {s.date} ·{" "}
+                      <bdi>
+                        {s.start} – {s.end}
+                      </bdi>
+                    </small>
+                    <strong>
+                      {s.subject} · {s.label}
+                    </strong>
+                    <span>{s.unit}</span>
+                    {data.done.includes(s.id) ? (
+                      "✓ أنجزته"
+                    ) : s.path ? (
+                      <Link to={s.path}>افتح الدرس ←</Link>
+                    ) : (
+                      "من كتابك"
+                    )}
+                  </div>
+                ))}
+              </details>
+            </section>
+          </aside>
+        </fieldset>
+      )}
+    </>
+  );
+}
+export default function StudyPlan() {
+  const state = useLearning();
+  return (
+    <div className="app-screen flex">
+      <Sidebar activeItem="studyPlan" />
+      <main className="path-page">
+        <div>
+          {state.data ? (
+            <Builder {...state} />
+          ) : (
+            <>
+              <h1>الخطة الدراسية</h1>
+              {state.error || "نحمّل خطتك…"}
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

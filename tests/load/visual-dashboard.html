@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>NIPRAS visual testing</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#182a2c;background:#edf3f3}body{max-width:1050px;margin:36px auto;padding:0 20px}h1{margin-bottom:6px}p{color:#456065}button{padding:9px 15px;background:#fff;border:1px solid #829d9d;border-radius:7px;cursor:pointer}button:disabled{opacity:.45;cursor:default}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:24px 0}.metric,.student{background:#fff;padding:12px;border-radius:9px;border:1px solid #ccdbdb}.metric strong{display:block;font-size:1.25rem}.students{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.student img{width:100%;display:block;margin-top:10px;border-radius:5px}.student img[hidden]{display:none}.student h2{font-size:1rem;margin:0 0 8px}.student p{margin:4px 0;overflow-wrap:anywhere}#status{text-transform:capitalize}
+</style>
+<h1>NIPRAS visual testing</h1><p>Synthetic students · Simulated AI replies</p>
+<div class="toolbar"><strong id="status">Connecting</strong><button data-action="start">Start</button><button data-action="pause">Pause</button><button data-action="resume">Resume</button><button data-action="stop">Stop</button><label><input id="images" type="checkbox"> Step previews</label></div>
+<section class="metrics" id="metrics" aria-label="Live measurements"></section><section class="students" id="students" aria-label="Student sessions"></section>
+<script>
+const el = id => document.getElementById(id);
+let latest;
+const cards = new Map();
+for (const button of document.querySelectorAll('[data-action]')) button.onclick = async () => {
+  await fetch('/control?action=' + button.dataset.action, {method:'POST'});
+  await refresh();
+};
+function draw(state) {
+  latest = state;
+  el('status').textContent = state.phase;
+  const active = state.students.filter(s => s.state === 'running').length;
+  const complete = state.students.filter(s => ['passed','failed','stopped'].includes(s.state)).length;
+  const counts = [
+    ['Active students',active],['Successful logins',state.loggedIn],['Failed logins',state.refused],
+    ['Completed tests',state.students.filter(s => s.state === 'passed').length],
+    ['Failed tests',state.students.filter(s => s.state === 'failed').length],
+    ['Requests/s · last 5s',state.rps.toFixed(1)],['Response p95 · last 5s',state.rps ? state.p95+' ms' : '—'],
+    ['Host CPU',state.cpu+'%'],['Host RAM',state.ram+'%'],['Browser errors',state.students.reduce((n,s)=>n+s.errors,0)],
+    ['Journey progress',complete+' / '+state.students.length],
+    ['Assertions passed',state.students.reduce((n,s)=>n+s.steps,0)]
+  ];
+  el('metrics').replaceChildren(...counts.map(([label,value]) => {
+    const card=document.createElement('div');card.className='metric';
+    const strong=document.createElement('strong');strong.textContent=value;card.append(strong,label);return card;
+  }));
+  const allowed={start:'waiting',pause:'running',resume:'paused'};
+  for(const button of document.querySelectorAll('[data-action]')) button.disabled=button.dataset.action==='stop' ? ['finished','stopping','stopped'].includes(state.phase) : allowed[button.dataset.action]!==state.phase;
+  for(const s of state.students) {
+    if(!cards.has(s.id)) {
+      const card=document.createElement('article');card.className='student';
+      card.append(document.createElement('h2'),document.createElement('p'),document.createElement('p'),document.createElement('img'));
+      el('students').append(card);cards.set(s.id,card);
+    }
+    const [heading,action,page,image]=cards.get(s.id).children;
+    heading.textContent='Student '+s.id+' · '+s.state;
+    action.textContent=s.action || 'Preparing';
+    page.textContent=s.page || 'Waiting for first page';
+    image.hidden=!el('images').checked || !s.steps;
+    image.alt='Student '+s.id+' screenshot after latest completed step';
+    if(!image.hidden && image.dataset.step!==String(s.steps)) {
+      image.src='/preview/'+s.id+'?step='+s.steps;image.dataset.step=s.steps;
+    }
+  }
+}
+async function refresh(){try{draw(await (await fetch('/state')).json())}catch{el('status').textContent=latest ? 'Run disconnected' : 'Connecting';}}
+el('images').onchange=()=>{if(latest)draw(latest);};
+refresh();setInterval(refresh,1000);
+</script></html>

@@ -1,6 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { effectiveSubscription } from "../../shared/subscriptions";
+import { skipSubscriptionCheck } from "../utils/subscriptionAccess.js";
 
 export default function ProtectedRoute({ children, redirectTo = "/login", allowExpired = false, adminOnly = false }) {
   const { auth, retrySession, signOut } = useAuth();
@@ -13,6 +14,6 @@ export default function ProtectedRoute({ children, redirectTo = "/login", allowE
   if (adminOnly && auth.user.role !== "admin") return <Navigate to="/dashboard" replace />;
   if (!adminOnly && auth.user.role === "admin" && !allowExpired) return <Navigate to="/admin" replace />;
   const subscription = effectiveSubscription(auth.user);
-  if (!allowExpired && auth.user.role !== "admin" && (!subscription.canAccess || !auth.user.city)) return <Navigate to="/subscription" replace />;
+  if (!allowExpired && !skipSubscriptionCheck && auth.user.role !== "admin" && (!subscription.canAccess || !auth.user.city)) return <Navigate to="/subscription" replace />;
   return children;
 }

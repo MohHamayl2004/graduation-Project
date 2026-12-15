@@ -11,6 +11,7 @@ const answerSchema = new mongoose.Schema({
 
 const schema = new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  attemptKey:String,
   quizId: { type: String, required: true },
   studyLessonId: { type: String, default: null },
   answers: [answerSchema],
@@ -18,6 +19,7 @@ const schema = new mongoose.Schema({
   total: { type: Number, required: true, min: 1 },
   score: { type: Number, required: true, min: 0, max: 100 }
 }, { timestamps: true });
+schema.index({owner:1, attemptKey:1},{unique:true,partialFilterExpression:{attemptKey:{$type:"string"}}});
 schema.index({ owner: 1, quizId: 1, createdAt: -1 });
 
 export default mongoose.model("QuizResult", schema);

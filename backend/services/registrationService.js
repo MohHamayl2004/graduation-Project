@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
 import Membership from "../models/Membership.js";
@@ -9,7 +9,9 @@ import { allocateNiprasId } from "./niprasIdService.js";
 import { listWorkspaces } from "./workspaceService.js";
 import { DAY_MS, effectiveSubscription } from "../../shared/subscriptions.js";
 
-const transactionUnavailable = (error) => /Transaction numbers are only allowed|replica set|mongos/i.test(error?.message || "");
+// The driver can wrap a standalone server's transaction error as a retryable writes error.
+const transactionUnavailable = (error) =>
+  [error, error?.originalError].some((cause) => /Transaction numbers are only allowed/i.test(cause?.message));
 
 // Mongoose only honours a session when the first argument is an ARRAY:
 // Workspace.create(data, { session }) treats the options object as a second
@@ -33,7 +35,7 @@ export async function registerStudent(input, { createPersonalWorkspace = async (
   const subscription = tier === "free" ? { tier, status: "FREE", startsAt, expiresAt: new Date(startsAt.getTime() + 7 * DAY_MS) } : { tier, status: "INACTIVE", reason: "awaiting_payment" };
   const createRecords = async (session) => {
     const options = session ? { session } : undefined;
-    const [user] = await User.create([{ fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
+    const [user] = await User.create([{ verifiedAt: new Date(), googleId: input.googleId, fullName: input.fullName, email: input.email, city: input.city, birthDate: input.birthDate, passwordHash, stream: input.stream, grade: input.grade, schoolBenefit, niprasId, status: "ACTIVE", role: "student", subscription }], options);
     const workspace = await createPersonalWorkspace({ name: `حساب ${input.fullName} الشخصي`, type: "PERSONAL", ownerId: user._id, status: "ACTIVE" }, options);
     await Membership.create([{ userId: user._id, workspaceId: workspace._id, role: "OWNER" }], options);
     return user;

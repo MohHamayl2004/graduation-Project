@@ -37,6 +37,19 @@ test("protected route rejects a missing token with a safe response", async () =>
   assert.equal("stack" in response.body, false);
 });
 
+test("JSON parser failures return safe client errors", async () => {
+  const app = createApp();
+  const post = (body) => request(app).post("/api/auth/login").type("json").send(body);
+  const invalid = await post('{"email":');
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.code, "VALIDATION_ERROR");
+  assert.equal("stack" in invalid.body || "body" in invalid.body, false);
+
+  const tooLarge = await post(JSON.stringify({ email: "x".repeat(103_000) }));
+  assert.equal(tooLarge.status, 413);
+  assert.equal(tooLarge.body.code, "PAYLOAD_TOO_LARGE");
+});
+
 test("signup validation normalizes email and school code", () => {
   assert.deepEqual(
     validateSignupInput({ fullName: "أحمد", email: " A@EXAMPLE.COM ", password: "12345678", birthDate: "2008-05-10", stream: "scientific", schoolCode: " ens-123 ", city: "نابلس" }),

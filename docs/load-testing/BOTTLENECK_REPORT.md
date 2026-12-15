@@ -1,0 +1,11 @@
+# Confirmed bottlenecks
+
+1. **Shared client address limits classroom login.** Express enforces 30 login attempts in 15 minutes per direct client address. With 50 valid synthetic students, 20 returned 429 in both spike and staggered waves. Reproduce with the login and gradual modes. Establish actual client address handling at the intended trusted proxy and characterize shared-NAT classrooms before adjusting rate policy. Preserve authentication safeguards.
+2. **Native bcrypt drives the accepted-login tail during bursts.** At cost 12, median isolated compare was 191 ms. At 25 attempts, accepted p95 was 1,471 ms in a spike and 223 ms with staggered arrivals, while the spike consumed about 3.4 logical cores in Express. At 50 attempts, accepted p95 was 1,809 ms. MongoDB remained at 21–24 connections during login and event-loop p95 stayed around 17–23 ms. This pattern is consistent with hashing work queuing. Per-request instrumentation would be needed to apportion all latency conclusively.
+3. **The mock provider's four-slot queue increases tutor tail latency.** At 20 tutor VUs, mock stream p95 was 247 ms versus 101 ms at one VU. Queue depth and cancellation were observed directly. This is evidence about the test queue and app relay behavior.
+
+The initial narrow headed run also reproduced the floating teacher intercepting a book page-turn pointer click. Hiding the teacher via its existing menu let the test proceed. Account logout worked through the keyboard after opening the native account menu. The first-run traces preserve the pointer interaction failures for the primary team. No core application fixes were made here.
+
+The local aggregate counters do not establish missing indexes, pool exhaustion, or a leak. A continuously rising RSS trend over a representative duration, query plans against populated data, and explicit pool checkout timing would be needed to confirm those causes.
+
+At 250 API VUs, progress p95 reached 753 ms and aggregate p95 reached 676 ms. Express event-loop p95 reached 109 ms at about 106% of a logical core. MongoDB connections rose from 100 to 102. The brief run confirms a latency limit for this fixture. Stage-by-stage query plans and driver checkout timing would be needed to attribute the bottleneck to a specific cause. Reproduce with the six-stage normal workload and the 500 ms progression budget in the runner.
