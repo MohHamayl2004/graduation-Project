@@ -1,3 +1,6 @@
+import pathRoutes from "./routes/pathRoutes.js";
+import activityRoutes from "./routes/activityRoutes.js";
+import focusRoutes from "./routes/focusRoutes.js";
 import learningRoutes from "./routes/learningRoutes.js";
 import cors from "cors";
 import express from "express";
@@ -42,6 +45,9 @@ export function createApp() {
   app.use("/api/tutor/speech", ...featureAccess, speechRoutes);
   app.use("/api/tutor", ...featureAccess, tutorRoutes);
   app.use("/api/study-plan", ...featureAccess, studyPlanRoutes);
+  app.use("/api/activity",activityRoutes);
+  app.use("/api/focus",focusRoutes);
+  app.use("/api/path",...featureAccess,pathRoutes);
   app.use("/api/learning", ...featureAccess, learningRoutes);
   app.use("/api/progress", ...featureAccess, progressRoutes);
   app.use("/api/lesson-books", ...featureAccess, lessonBooksRoutes);

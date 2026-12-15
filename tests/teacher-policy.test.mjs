@@ -27,6 +27,22 @@ test('Arabic and English explicit speech requests authorize; ordinary chat and n
     assert.equal(gate.observe(turn(text, 'u1', 'complete')), null);
   }
 });
+test('microphone turns speak once, even for fast answers, and respect interruption', () => {
+  const gate = new SpeechAuthorization();
+  const voiceTurn = (id, status) => {
+    const messages = turn('ما مشتقة س؟', 'local-user-' + id, status);
+    messages[0].voiceInput = true;
+    return messages;
+  };
+  assert.equal(gate.observe(voiceTurn(1, 'complete'))?.content, 'answer');
+  assert.equal(gate.observe(voiceTurn(1, 'complete')), null);
+  gate.observe(voiceTurn(2, 'streaming'));
+  gate.revoke(voiceTurn(2, 'streaming'));
+  assert.equal(gate.observe(voiceTurn(2, 'complete')), null);
+  assert.equal(gate.observe(voiceTurn(3, 'failed')), null);
+  assert.equal(gate.observe(turn('ما مشتقة س؟', 'local-user-4', 'complete')), null);
+  assert.equal(gate.observe(turn('اشرح لي', 'history', 'complete')), null);
+});
 test('opening history, cancellation and page changes cannot revive queued speech', () => {
   const gate = new SpeechAuthorization(turn('explain this', 'old', 'complete'));
   assert.equal(gate.observe(turn('explain this', 'old', 'complete')), null);

@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import { localSignup, localAddress } from "../config/localSignup.js";
 import { ApiError } from "../errors/ApiError.js";
 import { verifyToken } from "../services/tokenService.js";
 import asyncHandler from "./asyncHandler.js";
@@ -9,6 +10,8 @@ export const protect = asyncHandler(async (req, _res, next) => {
   let decoded;
   try { decoded = await verifyToken(token); } catch { throw new ApiError(401, "AUTH_INVALID", "رمز الدخول مفقود أو غير صالح"); }
   const user = await User.findById(decoded.sub).select("-passwordHash");
+  if (user?.localSignupEmail && (!localSignup(req) || user.email !== localAddress(user.localSignupEmail)))
+    throw new ApiError(401, "AUTH_INVALID", "هذا الحساب متاح للتجربة المحلية فقط");
   if (!user || (user.sessionVersion || 0) !== (decoded.version || 0) || user.status !== "ACTIVE") throw new ApiError(401, "AUTH_INVALID", "رمز الدخول مفقود أو غير صالح");
   if (decoded.role !== (user.role || "student")) throw new ApiError(401, "AUTH_INVALID", "صلاحيات الجلسة تغيّرت. سجّل الدخول من جديد");
   if (decoded.niprasId && decoded.niprasId !== user.niprasId) throw new ApiError(401, "AUTH_INVALID", "رمز الدخول مفقود أو غير صالح");

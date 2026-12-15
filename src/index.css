@@ -195,6 +195,18 @@ button {
   .app-drawer[data-collapsed="true"] .student-dashboard-link { display: none; }
 }
 @media (max-width:1023px) { .app-drawer { height: var(--app-height, 100dvh); top: var(--viewport-top, 0px); bottom: auto; } }
+@media (max-height: 810px) {
+  .app-drawer nav { margin-top: 8px; padding-bottom: 8px; }
+  .app-drawer nav ul { gap: 2px; }
+  .app-drawer nav li { margin: 0; }
+  .app-drawer .app-drawer-account { padding-block: 10px; }
+  .app-drawer[data-collapsed="false"] .app-drawer-account .nipras-mascot { width: 94px; height: 112px; }
+}
+@media (max-height: 730px) {
+  .app-drawer .app-drawer-header { height: 60px; padding-block: 8px; display: flex; align-items: center; }
+  .app-drawer .app-drawer-account { flex-direction: row; }
+  .app-drawer[data-collapsed] .app-drawer-account .nipras-mascot { width: 54px; height: 56px; }
+}
 .app-screen :is(main.overflow-y-auto, .library-content, .dashboard-scroll) { scrollbar-width: thin; scrollbar-color: #879b90 transparent; }
 .app-screen :is(main.overflow-y-auto, .library-content, .dashboard-scroll)::-webkit-scrollbar { width: 8px; }
 .app-screen :is(main.overflow-y-auto, .library-content, .dashboard-scroll)::-webkit-scrollbar-thumb { background: #879b90; border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; }

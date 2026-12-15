@@ -67,7 +67,7 @@ export function useTutorChat({ autoOpen = true, title } = {}) {
     }
   }, [token]);
 
-  const send = useCallback(async (text) => {
+  const send = useCallback(async (text, { voiceInput = false, board = false } = {}) => {
     const content = text.trim();
     if (!content || state.phase === "streaming" || !token) return;
 
@@ -78,7 +78,7 @@ export function useTutorChat({ autoOpen = true, title } = {}) {
     }
 
     const stamp = Date.now();
-    dispatch({ type: "questionSent", content, userId: `local-user-${stamp}`, assistantId: `local-assistant-${stamp}` });
+    dispatch({ type: "questionSent", content, voiceInput, board, userId: `local-user-${stamp}`, assistantId: `local-assistant-${stamp}` });
 
     controller.current = new AbortController();
     try {

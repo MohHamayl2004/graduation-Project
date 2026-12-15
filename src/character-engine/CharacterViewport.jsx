@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useContext, useEffect, useImperativeHandle, useRef } from 'react';
+import { TeacherSettings, QualityBudget, pixelRatio, presets } from './teacherQuality.js';
 import * as THREE from 'three';
 import { CharacterManager } from './CharacterManager.js';
 import { AVATARS } from './avatars.js';
@@ -12,9 +13,11 @@ import { HandPoseController } from './HandPoseController.js';
 // timeScale: run the character's clock faster or slower (the video's playback rate).
 // onAfterFrame: called after the controllers each frame (also while paused), to pose on top of them.
 // settleKey: change it (for example on a seek) to let a paused character take its new pose, then hold it.
-export const CharacterViewport = forwardRef(function CharacterViewport({ avatarId = 'teacher', state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, timeScale = 1, onAfterFrame, settleKey }, forwardedRef) {
+export const CharacterViewport = forwardRef(function CharacterViewport({ state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, timeScale = 1, onAfterFrame, settleKey, preferences }, forwardedRef) {
+  const shared = useContext(TeacherSettings);
+  const { quality = 'balanced', autoQuality = true, naturalIdle = true, intensity = .8, motion: movement = 1 } = preferences ?? shared;
   const host = useRef(null), runtime = useRef(null), props = useRef(null);
-  props.current = { state, framing, onReady, onError, onFrame, reducedMotion, outline, paused, timeScale, onAfterFrame };
+  props.current = { state, framing, onReady, onError, onFrame, reducedMotion: movement === 0 || reducedMotion, outline, paused, timeScale, onAfterFrame, quality, autoQuality, naturalIdle, intensity };
   useImperativeHandle(forwardedRef, () => ({
     getControllers: () => runtime.current?.controllers || null,
     setCharacter: id => runtime.current?.load(id),
@@ -28,6 +31,8 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
     let disposed = false, frame, renderer, observer, intersection, current, controllers, visible = true, last = 0, renderedAt = 0, elapsed = 0, settled = 0;
     let selected = null, requested = null, loading = false, error = null, loadError = null;
     const manager = new CharacterManager(), scene = new THREE.Scene();
+    const budget = new QualityBudget();
+    let renderCount = 0;
     const silhouette = new SilhouetteOutline();
     const camera = new THREE.PerspectiveCamera(30, 1, .01, 100);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,11 +64,14 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
     };
     const resize = () => {
       if (!renderer || !element.clientWidth || !element.clientHeight) return;
+      const ratio = pixelRatio(budget.current, element.clientWidth, element.clientHeight, window.devicePixelRatio);
+      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
       renderer.setSize(element.clientWidth, element.clientHeight, false);
       silhouette.setSize(element.clientWidth, element.clientHeight, renderer.getPixelRatio());
       camera.aspect = element.clientWidth / element.clientHeight; placeCamera();
     };
     const snapshot = () => ({
+      quality: budget.current, frames: renderCount, dpr: renderer?.getPixelRatio(),
       ready: Boolean(current && !error), loading, error: error || loadError, avatarId: selected, requestedAvatarId: requested, animationState: controllers?.animation.state, clip: controllers?.animation.activeAction?.getClip().name || null,
       capabilities: current?.rig.capabilities || {}, warnings: current?.rig.warnings || [],
       outline: silhouette.getDiagnostics(),
@@ -79,12 +87,15 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       if (!descriptor) { fail(new Error('Unknown character descriptor'), false); return null; }
       requested = descriptor.id; loading = true; element.dataset.status = 'loading';
       try {
-        const next = await manager.load(descriptor); if (disposed || !next) return null;
-        clearControllers(); current = next; selected = descriptor.id; error = null; loadError = null;
+        const next = await manager.load(descriptor);
+        if (disposed || !next) return null;
+        clearControllers(); current = next; selected = next.avatar.id; error = null; loadError = null;
         scene.add(next.root); placeCamera();
         silhouette.syncCharacter(next.root);
         controllers = { rig: next.rig, animation: new AnimationController(next.rig, { clips: next.animations, root: next.scene }), ik: new IKController(next.rig), face: new FaceController(next.rig), hands:new HandPoseController(next.rig) };
+        controllers.animation.configure(props.current);
         controllers.animation.setState(props.current.state); runtime.current.controllers = controllers;
+        settled = 0;
         loading = false; element.dataset.status = 'ready';
         props.current.onReady?.(runtime.current); return next;
       } catch (reason) { loading = false; fail(reason, false); return null; }
@@ -104,6 +115,15 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       controllers.animation.playGesture('point', { side }); return controllers.ik.setHandTarget(side, world, { duration: 2.2 });
     };
     runtime.current = { resettle: () => { settled = 0; }, load, snapshot, pointAtElement, resize, controllers: null, getControllers: () => controllers, getSnapshot: snapshot, setCharacter: load };
+    const updateQuality = () => {
+      element.dataset.quality = budget.current;
+      resize();
+      settled = 0;
+    };
+    runtime.current.configure = () => {
+      budget.configure(props.current.quality, props.current.autoQuality, navigator);
+      updateQuality();
+    };
     const hitRay=new THREE.Raycaster(),hitPoint=new THREE.Vector2();
     runtime.current.hitTest=(x,y)=>{
       if(!renderer||!current)return false;
@@ -115,20 +135,22 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
     };
     try {
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.setClearColor(0x000000, 0);
+      renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       const contextLost = event => { event.preventDefault(); fail(new Error('WebGL context lost')); };
       renderer.domElement.addEventListener('webglcontextlost', contextLost); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%'; element.appendChild(renderer.domElement);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x84948a, 2.5));
       const light = new THREE.DirectionalLight(0xfff1df, 3); light.position.set(2, 3, 4); scene.add(light);
       observer = new ResizeObserver(resize); observer.observe(element);
-      intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }); intersection.observe(element);
-      resize(); load(avatarId);
+      runtime.current.configure(); load(AVATARS.teacher);
       const render = now => {
-        if (disposed) return; frame = requestAnimationFrame(render);
+        if (disposed || !visible || document.hidden) return;
+        frame = requestAnimationFrame(render);
         const delta = Math.min((now - (last || now)) / 1000, .05); last = now;
         const reduced = props.current.reducedMotion ?? motion.matches;
-        if (!visible || document.hidden || error || now - renderedAt < (reduced ? 1000 / 30 : 1000 / 60)) return;
+        if (error || !current) { budget.reset(); return; }
+        const fps = reduced ? 30 : presets[budget.current].maxFps;
+        if (now - renderedAt < 1000 / fps - .8) return;
         // Paused: hold the pose. The engine eases into its stance over time, so it first
         // gets a moment to settle (a character that has never moved would stand in its rest pose).
         const freeze = props.current.paused && settled >= 1.2;
@@ -144,6 +166,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
             controllers.animation.reducedMotion = reduced;
             controllers.face.reducedMotion = reduced;
             props.current.onFrame?.(frameDelta, elapsed, controllers);
+            controllers.animation.voiceTime = controllers.face.speech.playing ? controllers.face.speech.playbackTime : undefined;
             controllers.animation.update(frameDelta, elapsed);
             if (!nativePose) {
               controllers.ik.update(frameDelta);
@@ -154,12 +177,28 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
             if (element.dataset.speech !== mode) element.dataset.speech = mode;
           }
           if (controllers) props.current.onAfterFrame?.(controllers);
-          silhouette.setEnabled(props.current.outline && !current?.rig.calibration.upperBody);
+          silhouette.setEnabled(props.current.outline && budget.current !== 'low' && !current?.rig.calibration.upperBody);
           silhouette.render(renderer, scene, camera);
+          renderCount++;
+          if (!freeze && !reduced && budget.sample(now)) updateQuality();
         } catch (reason) { fail(reason); }
       };
-      frame = requestAnimationFrame(render);
-      runtime.current.removeContextListener = () => renderer.domElement.removeEventListener('webglcontextlost', contextLost);
+      const resume = () => {
+        cancelAnimationFrame(frame);
+        last = renderedAt = 0;
+        budget.reset();
+        if (!disposed && visible && !document.hidden) frame = requestAnimationFrame(render);
+      };
+      intersection = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting && entry.intersectionRatio > 0;
+        resume();
+      }, {threshold:[0, .001]});
+      intersection.observe(element);
+      document.addEventListener('visibilitychange', resume);
+      runtime.current.removeContextListener = () => {
+        document.removeEventListener('visibilitychange', resume);
+        renderer.domElement.removeEventListener('webglcontextlost', contextLost);
+      };
     } catch (reason) { fail(reason); }
     return () => {
       disposed = true; cancelAnimationFrame(frame); observer?.disconnect(); intersection?.disconnect();
@@ -167,7 +206,8 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ avatarI
       renderer?.dispose(); renderer?.forceContextLoss(); renderer?.domElement.remove(); runtime.current = null;
     };
   }, []);
-  useEffect(() => { const runtimeValue = runtime.current; if (runtimeValue && runtimeValue.snapshot().requestedAvatarId !== avatarId) runtimeValue.load(avatarId); }, [avatarId]);
+  useEffect(() => { runtime.current?.configure?.(); }, [quality, autoQuality]);
+  useEffect(() => { runtime.current?.controllers?.animation.configure({ naturalIdle, intensity }); }, [naturalIdle, intensity]);
   useEffect(() => { runtime.current?.controllers?.animation.setState(state); }, [state]);
   useEffect(() => { runtime.current?.resettle?.(); }, [settleKey]);
   useEffect(() => { runtime.current?.resize(); }, [framing]);

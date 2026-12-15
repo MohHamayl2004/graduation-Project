@@ -3,6 +3,15 @@ import { readNdjson } from "../utils/ndjson.js";
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
+export async function saveBoardChat(token, chatId, messageId, image) {
+  const path = "/tutor/chats/" + encodeURIComponent(chatId) + "/messages/" + encodeURIComponent(messageId) + "/board";
+  return apiRequest(path, {
+    method: "POST",
+    headers: { ...auth(token), ...(image && { "Content-Type": image.type }) },
+    body: image || undefined,
+  });
+}
+
 export const listChats = (token, { signal } = {}) => apiRequest("/tutor/chats", { signal, headers: auth(token) });
 
 export const getChat = (token, chatId) => apiRequest(`/tutor/chats/${encodeURIComponent(chatId)}`, { headers: auth(token) });

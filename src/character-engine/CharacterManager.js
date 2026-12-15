@@ -31,7 +31,10 @@ export function disposeCharacter(root) {
     if (node.skeleton) resources.add(node.skeleton);
   });
   root.removeFromParent();
-  resources.forEach(resource => resource.dispose?.());
+  resources.forEach(resource => {
+    if (resource.isTexture) resource.source?.data?.close?.();
+    resource.dispose?.();
+  });
 }
 
 export class CharacterManager {

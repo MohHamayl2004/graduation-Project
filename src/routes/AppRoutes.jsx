@@ -1,3 +1,4 @@
+import StudyTools from "../gamification/StudyTools";
 import Settings from "../pages/Settings";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { lazy, Suspense } from "react";
@@ -12,6 +13,7 @@ import Progress from "../pages/Progress";
 import Quizzes from "../pages/Quizzes";
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
+const LearningPath = lazy(() => import("../pages/LearningPath"));
 const LessonVideoPage = lazy(() => import("../pages/Lectures/AssessmentPlayer"));
 const AITutor = lazy(() => import("../pages/AITutor"));
 const Lesson = lazy(() => import("../pages/Lesson"));
@@ -25,7 +27,7 @@ const InteractiveBook = lazy(() => import("../pages/InteractiveBook"));
 const loadingPage = <p role="status" className="p-8 text-center text-ink-muted">جاري تحميل الصفحة…</p>;
 
 const privatePage = (page) => (
-  <ProtectedRoute><Suspense fallback={loadingPage}>{page}</Suspense></ProtectedRoute>
+  <ProtectedRoute><StudyTools><Suspense fallback={loadingPage}>{page}</Suspense></StudyTools></ProtectedRoute>
 );
 
 function PublicHome() {
@@ -47,7 +49,8 @@ export default function AppRoutes() {
       <Route path="/analysis" element={privatePage(<Analysis />)} />
       <Route path="/settings" element={privatePage(<Settings/>)} />
       <Route path="/dashboard" element={privatePage(<Dashboard />)} />
-      <Route path="/lectures" element={privatePage(<Lectures />)} />
+      <Route path="/lectures" element={privatePage(<LearningPath />)} />
+      <Route path="/library" element={privatePage(<Lectures />)} />
       <Route path="/lectures/videos/:id" element={privatePage(<LessonVideoPage />)} />
       <Route path="/lesson/:code" element={privatePage(<Lesson />)} />
       <Route path="/lesson" element={privatePage(<Lesson />)} />

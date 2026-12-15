@@ -1,0 +1,103 @@
+.study-arc {
+  container-type: inline-size;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.study-arc-track {
+  --arc-card: clamp(184px, 21cqw, 232px);
+  position: relative;
+  width: min(100%, calc((var(--arc-card) + 22px) * var(--arc-count) + 64px));
+  height: calc(var(--arc-card) * 1.36 + 58px + clamp(46px, 11cqw, 122px));
+  margin-inline: auto;
+  overflow: clip;
+  isolation: isolate;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+
+.study-arc-item {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  width: var(--arc-card);
+  margin-left: calc(var(--arc-card) / -2);
+  aspect-ratio: 1 / 1.36;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.study-arc-lift {
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  transition: transform .24s cubic-bezier(.2,.7,.25,1), box-shadow .24s ease;
+}
+
+.study-arc-item:has(:focus-visible) {
+  z-index: 3;
+}
+.study-arc-item:has(:focus-visible) .study-arc-lift {
+  transform: translateY(-25px) scale(1.045);
+  box-shadow: 0 20px 38px -10px rgb(10 64 50 / 28%);
+}
+@media (hover: hover) {
+  .study-arc-track:not([data-dragging]) .study-arc-item:hover {
+    z-index: 2;
+  }
+  .study-arc-track:not([data-dragging]) .study-arc-item:hover .study-arc-lift {
+    transform: translateY(-25px) scale(1.045);
+    box-shadow: 0 20px 38px -10px rgb(10 64 50 / 28%);
+  }
+}
+.study-arc-track[data-dragging], .study-arc-track[data-dragging] * {
+  cursor: grabbing;
+}
+.study-arc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  position: relative;
+  z-index: 4;
+  margin: clamp(-68px, -5cqw, -12px) auto 16px;
+}
+.study-arc-actions button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #fff;
+  color: #105744;
+  border-radius: 50%;
+  border: 1px solid #d5e5de;
+  cursor: pointer;
+  transition: background .16s, color .16s;
+}
+.study-arc-actions button:hover {
+  color: white;
+  background: #115543;
+}
+.study-arc button:focus-visible {
+  outline: 3px solid #086a51;
+  outline-offset: 4px;
+}
+.study-arc-track:has(.study-arc-item:only-child) {
+  height: calc(var(--arc-card) * 1.36 + 104px);
+  cursor: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-arc-lift, .study-arc-actions button {
+    transition: none;
+  }
+  .study-arc-item {
+    will-change: auto;
+  }
+  .study-arc .study-arc-item .study-arc-lift {
+    transform: none !important;
+  }
+}

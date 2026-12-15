@@ -1,3 +1,4 @@
+import { validateBoard } from "./tutorBoard.js";
 // Passes contract-v1 events from the AI service to the student, one line at
 // a time, and works out what to save. Knows nothing about HTTP or MongoDB,
 // so every way a stream can end is testable on its own.
@@ -35,14 +36,18 @@ export async function relayTutorStream({ events, send, ids = {}, interruption = 
           text += event.text || "";
           send(event);
           break;
-        case "done":
+        case "done": {
           result.status = event.refused ? "refused" : "complete";
           result.content = event.answer ?? text;
           result.meta.seconds = event.seconds;
           result.meta.warnings = event.warnings || [];
-          send(event);
+          const { board, ...done } = event;
+          const visual = !event.refused && validateBoard(board);
+          if (visual) result.board = visual;
+          send(visual ? { ...done, board: visual } : done);
           finished = true;
           break;
+        }
         case "error":
           result.status = text ? "interrupted" : "failed";
           result.content = text;

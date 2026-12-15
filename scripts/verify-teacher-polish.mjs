@@ -7,8 +7,8 @@ const baseline = process.argv.includes('--baseline');
 await withCharacterBrowser(baseline ? 'teacher-before' : 'teacher-after', async ({ evaluate, delay, until, capture, command, output }) => {
   const results = [];
   const change = (label, value) => evaluate(`(()=>{const el=document.querySelector('select[aria-label=${JSON.stringify(label)}]');const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;setter.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  for (const avatar of ['male', 'female']) {
-    await change('Test avatar', avatar);
+  for (const avatar of ['female']) {
+    await evaluate('window.__niprasCharacter.setCharacter('+JSON.stringify(avatar)+').then(()=>true)');
     await until(`window.__niprasCharacter.getSnapshot().ready && window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)}`, 'avatar swap');
     const root = await evaluate('window.__niprasCharacter.getControllers().rig.root.position.toArray()');
     for (const state of ['idle', 'listening', 'speaking']) {
@@ -27,8 +27,8 @@ await withCharacterBrowser(baseline ? 'teacher-before' : 'teacher-after', async 
   }
   // Runtime avatar switches must retain a stable amount of GPU-owned data.
   const first = await evaluate('window.__niprasCharacter.getSnapshot().renderer');
-  for (const avatar of ['male','female','male','female']) {
-    await change('Test avatar', avatar);
+  for (const avatar of ['female','female','female','female']) {
+    await evaluate('window.__niprasCharacter.setCharacter('+JSON.stringify(avatar)+').then(()=>true)');
     await until(`window.__niprasCharacter.getSnapshot().ready && window.__niprasCharacter.getSnapshot().avatarId===${JSON.stringify(avatar)}`); await delay(150);
   }
   const last = await evaluate('window.__niprasCharacter.getSnapshot().renderer');

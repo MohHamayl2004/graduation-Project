@@ -1,4 +1,6 @@
-import mongoose from "mongoose";
+import MapPlan from "../models/MapPlan.js";
+import { LearningPath, pathKey, pathEvidence } from "../services/learningPath.js";
+import { getActivity } from "../services/studyActivity.js";
 import { Router } from "express";
 import asyncHandler from "../middleware/asyncHandler.js";
 import { ApiError } from "../errors/ApiError.js";
@@ -8,28 +10,56 @@ import LessonResult from "../models/LessonResult.js";
 import LessonBookProgress from "../models/LessonBookProgress.js";
 import { VideoAttempt } from "../models/VideoAssessment.js";
 import { lessonBooks } from "../../shared/lessonBook.js";
-import { subjectsFor, week } from "../../shared/learningMap.js";
+import { coverageFor } from "../../shared/learningMap.js";
+import {
+  bookId,
+  buildPlan,
+  curriculum,
+  hydrate,
+  learningEvidence,
+  placementQuestions,
+} from "../services/learningMapPlan.js";
 
-const MapPlan = mongoose.model(
-  "MapPlan",
-  new mongoose.Schema(
-    {
-      owner: { type: mongoose.Schema.Types.ObjectId, unique: true, required: true },
-      starts: Object,
-      budgets: [Number],
-      hour: String,
-      sessions: [Object],
-      stream: String,
-    },
-    { timestamps: true },
-  ),
-);
 const router = Router();
-const bookId = (code) => "math-u" + code.replace("-", "-l");
-const finished = (books) =>
-  books
-    .filter((b) => b.finishedAt && lessonBooks.some((l) => l.id === b.lessonId))
-    .map((b) => bookId(b.lessonId));
+const conflict = () => new ApiError(409, "PLAN_CHANGED", "تغيّرت الخطة. حدّث الصفحة ثم أعد المحاولة.");
+const version = (plan) =>
+  plan?.revision ? { revision: plan.revision } : { $or: [{ revision: 0 }, { revision: { $exists: false } }] };
+
+router.get(
+  "/placement",
+  asyncHandler(async (req, res) => {
+    const { subjectId, lessonId } = req.query;
+    const questions = placementQuestions(curriculum(req.user.stream), subjectId, lessonId);
+    res.json({ questions });
+  }),
+);
+
+// A book-only checkoff is kept apart from server-graded progress. It cannot
+// complete a digital lesson, assign mastery, or overwrite a concurrent edit.
+router.put(
+  "/log",
+  asyncHandler(async (req, res) => {
+    const { _id: owner, stream } = req.user;
+    const lessonId = req.body?.lessonId;
+    const subject = curriculum(stream).find((s) => s.lessons.some((l) => !l.path && l.id === lessonId));
+    if (!subject) throw new ApiError(400, "BOOK_LESSON", "اختر درسًا من كتابك المقرر.");
+    const existing = await MapPlan.findOne({ owner, stream }).lean();
+    const index = subject.lessons.findIndex((l) => l.id === existing?.starts?.[subject.id]);
+    if (index < 0 || !subject.lessons.slice(index).some((l) => l.id === lessonId))
+      throw new ApiError(400, "BOOK_LESSON", "الدرس خارج خطتك الحالية.");
+    const plan = await MapPlan.findOneAndUpdate(
+      { owner, stream, ...version(existing) },
+      {
+        $addToSet: { reportedDone: lessonId },
+        $pull: { sessions: { id: lessonId, kind: { $ne: "revision" } } },
+        $inc: { revision: 1 },
+      },
+      { returnDocument: "after" },
+    ).lean();
+    if (!plan) throw conflict();
+    res.json({ plan: hydrate(plan, curriculum(stream)) });
+  }),
+);
 
 router.post(
   "/finish",
@@ -63,29 +93,37 @@ router.put(
   "/",
   asyncHandler(async (req, res) => {
     const { stream, _id: owner } = req.user;
-    const { starts, budgets, hour } = req.body;
-    const subjects = subjectsFor(stream);
-    if (
-      !subjects.length ||
-      !subjects.every((s) => s.lessons.some((l) => l.id === starts?.[s.id])) ||
-      typeof hour !== "string"
-    )
-      throw new ApiError(400, "START", "حدّد بداية كل مادة");
-    const done = finished(await LessonBookProgress.find({ owner }).lean());
-    const sessions = week(subjects, starts, budgets, hour, done);
-    if (!sessions.length) throw new ApiError(400, "TIME", "اختر وقتًا يكفي لجلسة قبل منتصف الليل");
-    const data = {
-      starts: Object.fromEntries(subjects.map((s) => [s.id, starts[s.id]])),
+    const [record, activity, existing, books, quizzes, checks] = await Promise.all([
+      LearningPath.findOne(pathKey(req.user)).lean(),
+      getActivity(req.user),
+      MapPlan.findOne({ owner }).lean(),
+      LessonBookProgress.find({ owner }).lean(),
+      QuizResult.find({ owner }).sort({ createdAt: -1 }).lean(),
+      LessonResult.find({ owner }).lean(),
+    ]);
+    const previous = existing?.stream === stream ? existing : null;
+    if (req.body?.expectedRevision !== undefined && req.body.expectedRevision !== (previous?.revision || 0))
+      throw conflict();
+    const data = buildPlan({
       stream,
-      hour,
-      budgets,
-      sessions,
-    };
+      subjects: curriculum(stream),
+      previous,
+      request: req.body,
+      books,
+      quizzes,
+      checks,
+      path: pathEvidence(record?.nodes),
+      activity,
+    });
     const plan = await MapPlan.findOneAndUpdate(
-      { owner },
-      { $set: data },
-      { upsert: true, returnDocument: "after" },
-    );
+      { owner, ...version(existing) },
+      { $set: data, $inc: { revision: 1 } },
+      { upsert: !existing, returnDocument: "after", runValidators: true },
+    ).catch((error) => {
+      if (error.code === 11000) throw conflict();
+      throw error;
+    });
+    if (!plan) throw conflict();
     res.json({ plan });
   }),
 );
@@ -94,7 +132,9 @@ router.get(
   "/",
   asyncHandler(async (req, res) => {
     const owner = req.user._id;
-    const [plan, books, quizzes, checks, videos, chats, tutorLessons] = await Promise.all([
+    const [record, activity, plan, books, quizzes, checks, videos, chats, tutorLessons] = await Promise.all([
+      LearningPath.findOne(pathKey(req.user)).lean(),
+      getActivity(req.user),
       MapPlan.findOne({ owner, stream: req.user.stream }).lean(),
       LessonBookProgress.find({ owner }).lean(),
       QuizResult.find({ owner }).sort({ createdAt: -1 }).lean(),
@@ -125,26 +165,59 @@ router.get(
           b.lessonId === "unit-1:assessment" ? a.activityId.split(":")[0] : b.lessonId.replace("unit-1:", "");
         count(a, bookId(code));
       }
-    const reviews = subjectsFor(req.user.stream)
+    const subjects = curriculum(req.user.stream);
+    const { done, mastery } = learningEvidence(subjects, books, quizzes, checks, plan?.placements);
+    const path = pathEvidence(record?.nodes);
+    if (plan) plan.reportedDone = [...new Set([...(plan.reportedDone || []), ...path.reported])];
+    const attempts = [];
+    for (const [studyLessonId, node] of Object.entries(record?.nodes || {})) {
+      total += node.total || 0;
+      correct += node.correct || 0;
+      for (const [i, item] of (node.history || []).entries()) {
+        if (item.kind === "quiz")
+          attempts.push({
+            _id: studyLessonId + "-" + i,
+            studyLessonId,
+            quizId: "path",
+            correct: item.feedback.correct,
+            total: item.feedback.total,
+            createdAt: new Date(item.at),
+          });
+      }
+    }
+    const reviews = subjects
       .flatMap((s) => s.lessons)
-      .filter((l) => mistakes.get(l.id) >= 2);
+      .filter((l) => path.weak.includes(l.id) || mistakes.get(l.id) >= 2 || mastery[l.id]?.level === "weak");
     res.json({
-      plan,
-      done: finished(books),
+      plan: hydrate(plan, subjects),
+      subjects,
+      coverage: coverageFor(req.user.stream, subjects),
+      mastery,
+      done: [...new Set([...done, ...path.done])],
+      activity,
+      rewards: {
+        xp: record?.xp || 0,
+        badges: record?.badges || [],
+        passed: path.done.length,
+        weak: path.weak,
+        best: Math.max(0, ...Object.values(record?.nodes || {}).map((n) => n.score || 0)),
+      },
       correct,
       total,
       ungraded,
       chats,
       reviews,
       tutorLessons,
-      quizzes: quizzes.map(({ _id, quizId, studyLessonId, correct, total, createdAt }) => ({
-        _id,
-        quizId,
-        studyLessonId,
-        correct,
-        total,
-        createdAt,
-      })),
+      quizzes: [...attempts, ...quizzes]
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(({ _id, quizId, studyLessonId, correct, total, createdAt }) => ({
+          _id,
+          quizId,
+          studyLessonId,
+          correct,
+          total,
+          createdAt,
+        })),
     });
   }),
 );

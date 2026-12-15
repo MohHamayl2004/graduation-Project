@@ -3,14 +3,21 @@ import { apiRequest } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 export function useLearning() {
   const { auth } = useAuth();
-  const [data, setData] = useState(null),
+  const [response, setResponse] = useState(null),
     [error, setError] = useState("");
   const token = auth.token;
+  const data = response?.token === token ? response?.data : null;
+  const request = (path, options = {}) =>
+    apiRequest("/learning" + path, {
+      ...options,
+      headers: { Authorization: "Bearer " + token },
+    });
   useEffect(() => {
     const controller = new AbortController();
+    setError("");
     apiRequest("/learning", { headers: { Authorization: "Bearer " + token }, signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+        if (!controller.signal.aborted) setResponse({ token, data: result });
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
@@ -21,13 +28,16 @@ export function useLearning() {
     data,
     error,
     user: auth.user,
-    async save(input) {
-      const { plan } = await apiRequest("/learning", {
+    placement(subjectId, lessonId, signal) {
+      return request("/placement?" + new URLSearchParams({ subjectId, lessonId }), { signal });
+    },
+    async save(input, path = "") {
+      const { plan } = await request(path, {
         method: "PUT",
-        headers: { Authorization: "Bearer " + token },
         body: JSON.stringify(input),
       });
-      setData((prev) => ({ ...prev, plan }));
+      setResponse((prev) => (prev?.token === token ? { token, data: { ...prev.data, plan } } : prev));
+      return plan;
     },
   };
 }

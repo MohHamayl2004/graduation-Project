@@ -86,7 +86,7 @@ export function useTutorCharacter(state, token, options = {}) {
     bridge.current?.clearSpeechCache();
     // Creating a chat and sending its first local turn can share one render.
     const freshTurn = identity.current.token === token && identity.current.chatId !== state.chatId &&
-      latest.current.phase === "streaming" && latest.current.messages.at(-2)?.id?.startsWith("local-user-");
+      latest.current.messages.at(-2)?.id?.startsWith("local-user-");
     authorization.current.revoke(freshTurn ? latest.current.messages.slice(0, -2) : latest.current.messages);
     identity.current = { token, chatId: state.chatId };
   }, [token, state.chatId]);
@@ -152,6 +152,7 @@ export function useTutorCharacter(state, token, options = {}) {
     }
   }, [token]);
   const onFrame = useCallback(() => bridge.current?.update(), []);
+  const speechClock = useCallback(() => bridge.current?.getSpeechSnapshot(), []);
   const interrupt = useCallback(() => {
     authorization.current.revoke(latest.current.messages);
     bridge.current?.interrupt();
@@ -176,6 +177,7 @@ export function useTutorCharacter(state, token, options = {}) {
   return {
     viewport,
     playback,
+    speechClock,
     speechEnabled,
     speechError,
     playLatest,

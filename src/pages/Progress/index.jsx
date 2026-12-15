@@ -25,6 +25,37 @@ export function Report({ data, user }) {
   return (
     <div className="grid gap-5">
       <h1>متابعة التقدّم</h1>
+      {data.activity && data.rewards && (
+        <section className="path-card study-records" data-testid="study-records">
+          <h2>حصيلة الدراسة</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div>
+              <strong>{data.activity.current} أيام</strong>
+              <p>السلسلة الحالية · أفضلها {data.activity.longest}</p>
+            </div>
+            <div>
+              <strong>
+                {Math.floor(data.activity.today / 60)} / {data.activity.goal} د
+              </strong>
+              <p>نشاط اليوم · {Math.floor(data.activity.week / 60)} د في ٧ أيام</p>
+            </div>
+            <div>
+              <strong>{data.rewards.xp} XP</strong>
+              <p>
+                {data.rewards.passed} دروس ناجحة · {data.rewards.badges.length} أوسمة
+              </p>
+            </div>
+            <div>
+              <strong>{data.rewards.best ? data.rewards.best + "٪" : "—"}</strong>
+              <p>أفضل اختبار في المسار</p>
+            </div>
+          </div>
+          <p>{data.rewards.badges.join(" · ")}</p>
+          <Link to={data.rewards.weak.length ? "/lectures?lesson=" + data.rewards.weak[0] : "/lectures"}>
+            {data.rewards.weak.length ? "راجع " + title(data.rewards.weak[0]) : "تابع مسارك"} ←
+          </Link>
+        </section>
+      )}
       <section className="path-card">
         <h2>خطوتك التالية</h2>
         {next ? (
@@ -41,9 +72,7 @@ export function Report({ data, user }) {
           {done.map((id) => (
             <p key={id}>✓ {title(id)}</p>
           ))}
-          {!done.length && (
-            <Link to="/lesson/1-1">جرّب درس متوسط التغير، ثم أكّد إتمام القراءة في نهايته.</Link>
-          )}
+          {!done.length && <Link to="/lectures">اختر درسًا من مسارك وابدأ الدراسة.</Link>}
           <p>{previous} دروس قبل بدايتك المصرّح بها. لا تُحسب إنجازًا.</p>
           <p>{chats} محادثات تتضمن أسئلتك للمعلّم، خارج التقييم.</p>
           {data.tutorLessons?.map((id) => (
@@ -69,14 +98,14 @@ export function Report({ data, user }) {
                   <Link to={l.path || "/study-plan"}>
                     {l.subject} · {l.label}
                   </Link>{" "}
-                  — تكرر الخطأ مرتين على الأقل
+                  — راجع الإجابات التي تحتاج إلى تدريب
                 </p>
               ))
             : "لا توجد أخطاء متكررة مرتبطة بدروسك حتى الآن."}
         </section>
         <section className="path-card">
-          <h2>الامتحانات · {quizzes.length} محاولات</h2>
-          {!quizzes.length && <Link to="/quizzes">لم تسلّم امتحانًا بعد. ابدأ هنا ←</Link>}
+          <h2>آخر المحاولات · {quizzes.length} محاولات</h2>
+          {!quizzes.length && <Link to="/quizzes">جرّب اختبارًا من بنك الأسئلة ←</Link>}
           {quizzes.map((q) => (
             <p key={q._id}>
               {title(q.studyLessonId) || q.quizId} · {new Date(q.createdAt).toLocaleDateString("ar-PS")} ·{" "}

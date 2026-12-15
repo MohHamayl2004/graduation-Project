@@ -8,7 +8,7 @@ import mathThumbnail from "./math-thumbnail.svg";
 import physicsThumbnail from "./physics-thumbnail.svg";
 import "./lectures.css";
 
-const subjectLink = subject => `/lectures?${new URLSearchParams({ subject: subject.id })}`;
+const subjectLink = subject => `/library?${new URLSearchParams({ subject: subject.id })}`;
 const number = value => new Intl.NumberFormat("ar").format(value);
 const look = { math: { thumbnail: mathThumbnail, Icon: Sigma }, physics: { thumbnail: physicsThumbnail, Icon: Zap } };
 const lookOf = (subject) => look[subject.id] || look.math;
@@ -46,7 +46,7 @@ export default function Lectures() {
       <div className="library-main">
         <Navbar searchPlaceholder="ابحث عن مادة أو فيديو..." searchValue={query} onSearchChange={setQuery} />
         <main className="library-content">
-          {subjectId && <Link className="library-back" to="/lectures" onClick={() => setQuery("")}><ArrowRight size={17} />العودة إلى مكتبة المواد</Link>}
+          {subjectId && <Link className="library-back" to="/library" onClick={() => setQuery("")}><ArrowRight size={17} />العودة إلى مكتبة المواد</Link>}
           <header className="library-heading"><span className="library-heading-icon"><Video size={26} /></span><div>
             <h1>{subjectId ? subject?.name || "المادة غير متاحة" : "مكتبة الفيديو التعليمية"}</h1>
             <p>{subjectId ? "تصفّح محتوى المادة المتاح، وابدأ من الدرس المناسب لك." : "اكتشف مجموعة واسعة من الفيديوهات التعليمية لجميع المواد."}</p>
