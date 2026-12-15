@@ -1,3 +1,4 @@
+import { StudyButtons } from "../../gamification/StudyTools";
 import {Bell,Settings} from "lucide-react";
 import {useState} from "react";
 import {accuracy} from "../../hooks/useLearning";
@@ -75,9 +76,10 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="dashboard-topbar">
           <span className="dashboard-topbar-label">مساحتك الدراسية <span>/ الصفحة الرئيسية</span></span>
-          <div className="relative flex items-center gap-4">
+          <div className="dashboard-actions relative flex items-center gap-4">
             <button aria-label="الإشعارات" aria-expanded={open} onClick={()=>setOpen(!open)}><Bell/></button>
             <Link aria-label="الإعدادات" to="/settings"><Settings/></Link>
+            <StudyButtons onOpen={()=>setOpen(false)}/>
             {open&&<section className="absolute left-0 top-full z-30 mt-3 w-60 rounded-2xl bg-white p-4 shadow-xl">
               {plans.error?"تعذر جلب الإشعارات":!summary?"تحميل…":!summary.reviews.length&&!schedule.nextSession?"لا إشعارات حاليًا":<>
               {schedule.nextSession&&<Link to="/study-plan">جلسة {schedule.nextSession.label} · {schedule.nextSession.day} {schedule.nextSession.start}</Link>}

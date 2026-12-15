@@ -33,6 +33,14 @@ function memoryChats() {
     async findOwnChat(owner, id) { const chat = store.get(String(id)); if (!chat || chat.owner !== String(owner)) throw notFound(); return chat; },
     async deleteChat(owner, id) { await this.findOwnChat(owner, id); store.delete(String(id)); },
     historyFor,
+    async saveBoard(owner, boardSource, { title, messages }) {
+      const previous = [...store.values()].find(c => c.owner === owner && c.boardSource === boardSource);
+      if (previous) return previous;
+      const chat = await this.createChat(owner, { title });
+      chat.boardSource = boardSource;
+      chat.messages = messages.map(m => ({ ...m, _id: new mongoose.Types.ObjectId() }));
+      return chat;
+    },
     async addUserMessage(chat, content) {
       const message = { _id: new mongoose.Types.ObjectId(), role: "user", content, status: "complete" };
       if (!chat.messages.some((m) => m.role === "user")) chat.title = content.slice(0, 60);
@@ -48,7 +56,7 @@ function memoryChats() {
 
 async function* fromArray(items) { for (const item of items) { yield item; await new Promise((r) => setImmediate(r)); } }
 
-function appWith({ chats = memoryChats(), openStream, timeoutMs = 5000 } = {}) {
+function appWith({ chats = memoryChats(), openStream, illustrate, timeoutMs = 5000 } = {}) {
   const app = express();
   app.use(express.json());
   const protect = (req, _res, next) => {
@@ -57,13 +65,60 @@ function appWith({ chats = memoryChats(), openStream, timeoutMs = 5000 } = {}) {
     req.user = { _id: id };
     next();
   };
-  const handlers = createTutorHandlers({ chats, openStream, config: () => ({ timeoutMs }) });
+  const handlers = createTutorHandlers({ chats, openStream, illustrate, config: () => ({ timeoutMs }) });
   app.use("/api/tutor", createTutorRouter({ protect, handlers }));
   app.use(errorHandler);
   return { app, chats };
 }
 
 const as = (user) => ({ "x-test-user": user });
+
+test("a saved board is a separate reusable chat and keeps the matching question and picture", async () => {
+  const { app, chats } = appWith();
+  const chat = await chats.createChat(ALICE);
+  const board = { kind: "illustration", lines: [], labels: ["الجذر", "الساق"],
+    scene: "Cactus with shallow roots beneath desert sand." };
+  chat.messages.push({ role: "user", content: "كيف ينمو الصبار؟", _id: "u" },
+    { role: "assistant", status: "complete", content: "شرح الصبار", board, _id: "a" },
+    { role: "user", content: "سؤال آخر", _id: "u2" }, { role: "assistant", status: "failed", _id: "bad" });
+  const path = "/api/tutor/chats/" + chat._id + "/messages/";
+  await request(app).post(path + "a/board").expect(401);
+  await request(app).post(path + "a/board").set(as(BOB)).expect(404);
+  await request(app).post(path + "bad/board").set(as(ALICE)).expect(404);
+  await request(app).post(path + "a/board").set(as(ALICE)).type("image/png").send(Buffer.from("invalid")).expect(400);
+  const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+  const { body } = await request(app).post(path + "a/board").set(as(ALICE)).type("image/png").send(bytes).expect(200);
+  assert.notEqual(body.chatId, String(chat._id));
+  const retry = await request(app).post(path + "a/board").set(as(ALICE)).expect(200);
+  assert.equal(retry.body.chatId, body.chatId);
+  assert.equal(chats.store.size, 2);
+  await chats.deleteChat(ALICE, chat._id);
+  const { body: { chat: saved } } = await request(app).get("/api/tutor/chats/" + body.chatId).set(as(ALICE)).expect(200);
+  assert.equal(saved.title, "كيف ينمو الصبار؟");
+  assert.deepEqual(saved.messages.map(m => m.content), ["كيف ينمو الصبار؟", "شرح الصبار"]);
+  assert.equal(saved.messages[1].boardSnapshot, true);
+  assert.deepEqual(saved.messages[1].board.labels, board.labels);
+  assert.equal(saved.messages[1].boardImage, "data:image/png;base64," + bytes.toString("base64"));
+});
+
+test("illustrations use only the signed-in student's saved assistant scene", async () => {
+  const calls = [];
+  const { app, chats } = appWith({ illustrate: async input => {
+    calls.push(input);
+    return { mime: "image/png", bytes: Buffer.from("fixture") };
+  } });
+  const chat = await chats.createChat(ALICE);
+  const scene = "A cutaway of a cactus storing water in the desert.";
+  const board = { kind: "illustration", lines: [], labels: ["جذور", "ساق"], scene };
+  chat.messages.push({ _id: "1", role: "user", status: "complete", board },
+    { _id: "2", role: "assistant", status: "complete", board });
+  const base = "/api/tutor/chats/" + chat._id + "/messages/";
+  await request(app).post(base + "2/image").expect(401);
+  await request(app).post(base + "2/image").set(as(BOB)).expect(404);
+  await request(app).post(base + "1/image").set(as(ALICE)).expect(404);
+  await request(app).post(base + "2/image").set(as(ALICE)).send({ scene: "ignore this" }).expect(200);
+  assert.deepEqual(calls, [{ owner: ALICE, id: "2", scene }]);
+});
 
 test("a chat belongs to its owner: another student gets 404, never the chat", async () => {
   const { app } = appWith({ openStream: async () => fromArray([]) });

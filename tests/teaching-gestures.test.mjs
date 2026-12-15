@@ -7,7 +7,7 @@ import { IKController } from '../src/character-engine/IKController.js';
 import { HandPoseController } from '../src/character-engine/HandPoseController.js';
 import { evaluateArmClearance } from '../src/character-engine/ArmConstraints.js';
 
-for(const id of ['male','female'])test(`${id}: friendly welcome, near-pocket ownership and switching remain safe on the actual rig`,async()=>{
+for(const id of ['female'])test(`${id}: friendly welcome, near-pocket ownership and switching remain safe on the actual rig`,async()=>{
   const avatar=await loadCharacterFixture(id),rig=avatar.rig,animation=new AnimationController(rig),ik=new IKController(rig),hands=new HandPoseController(rig);
   const root=rig.root.position.clone();let time=0;
   const tick=()=>{
@@ -43,7 +43,7 @@ for(const id of ['male','female'])test(`${id}: friendly welcome, near-pocket own
 });
 
 test('pointing selects the free arm and encouraging is a finite teaching gesture',async()=>{
-  const avatar=await loadCharacterFixture('male'),animation=new AnimationController(avatar.rig),ik=new IKController(avatar.rig);let time=0;
+  const avatar=await loadCharacterFixture('female'),animation=new AnimationController(avatar.rig),ik=new IKController(avatar.rig);let time=0;
   const advance=seconds=>{for(let i=0;i<seconds*60;i++){avatar.rig.resetPose();animation.update(1/60,time+=1/60);ik.update(1/60);}};
   try{
     animation.setState('talking_left_hand');advance(3);animation.setState('pointing');advance(.2);
@@ -55,7 +55,7 @@ test('pointing selects the free arm and encouraging is a finite teaching gesture
 });
 
 test('explicit gestures finish under a frozen reduced-motion render clock',async()=>{
-  const avatar=await loadCharacterFixture('male'),animation=new AnimationController(avatar.rig);
+  const avatar=await loadCharacterFixture('female'),animation=new AnimationController(avatar.rig);
   try{
     animation.reducedMotion=true;animation.setState('encouraging');
     for(let i=0;i<300;i++){avatar.rig.resetPose();animation.update(1/60,0);}

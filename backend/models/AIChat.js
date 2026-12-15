@@ -34,6 +34,19 @@ const aiChatMessageSchema = new mongoose.Schema(
       default: "complete"
     },
     sources: [sourceSchema],
+    boardSnapshot: Boolean,
+    boardImage: Buffer,
+    board: {
+      type: new mongoose.Schema({
+        kind: String, lines: [String], a: Number, b: Number, c: Number,
+        at: Number, from: Number, to: Number,
+        quantities: { type: [Number], default: undefined },
+        icons: { type: [String], default: undefined },
+        labels: { type: [String], default: undefined },
+        scene: String,
+      }, { _id: false }),
+      default: undefined,
+    },
     calculation: {
       answer: String,
       // The verified steps shown beside the answer; kept so reopening
@@ -80,12 +93,16 @@ const aiChatSchema = new mongoose.Schema(
       trim: true,
       default: "محادثة جديدة"
     },
-    messages: [aiChatMessageSchema]
+    messages: [aiChatMessageSchema],
+    boardSource: mongoose.Schema.Types.ObjectId
   },
   { timestamps: true }
 );
 
 aiChatSchema.index({ owner: 1, updatedAt: -1 });
+aiChatSchema.index({ owner: 1, boardSource: 1 }, {
+  unique: true, partialFilterExpression: { boardSource: { $type: "objectId" } },
+});
 
 const AIChat = mongoose.model("AIChat", aiChatSchema);
 

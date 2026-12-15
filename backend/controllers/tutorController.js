@@ -3,9 +3,12 @@ import { aiServiceConfig } from "../config/aiService.js";
 import { ApiError } from "../errors/ApiError.js";
 import asyncHandler from "../middleware/asyncHandler.js";
 import { openTutorStream } from "../services/aiTutorClient.js";
+import { getStudyInsights, INSIGHT_MODEL, isStudyQuestion } from "../services/studyInsights.js";
 import * as chatStore from "../services/tutorChatService.js";
 import { chatDto, chatSummaryDto } from "../services/tutorChatService.js";
 import { relayTutorStream } from "../services/tutorRelay.js";
+import { createTutorImage, imageEnabled, rasterType } from "../services/tutorImage.js";
+import { validateBoard } from "../services/tutorBoard.js";
 import { validateChatInput, validateMessageInput } from "../validation/tutorValidation.js";
 
 const TIMEOUT = { code: "AI_TIMEOUT", message: "استغرق الجواب وقتاً أطول من المسموح. حاول مرة ثانية." };
@@ -13,14 +16,47 @@ const INTERRUPTED = { code: "AI_INTERRUPTED", message: "انقطع الجواب 
 
 // Built from its dependencies so the whole request - validation, ownership,
 // streaming, what gets saved - is testable without MongoDB or a model.
-export function createTutorHandlers({ chats = chatStore, openStream = openTutorStream, config = aiServiceConfig } = {}) {
+export function createTutorHandlers({ chats = chatStore, openStream = openTutorStream, config = aiServiceConfig, illustrate = createTutorImage(), insights = getStudyInsights } = {}) {
   // One answer in flight per student. The model answers one question at a
   // time anyway; a second tab or a double click should not queue another.
   // In-process on purpose: one API process today. Move to a shared store if
   // the API is ever scaled out.
   const inFlight = new Set();
 
+  const image = asyncHandler(async (req, res) => {
+    const chat = await chats.findOwnChat(req.user._id, req.params.chatId);
+    const message = chat.messages.find(m => String(m._id) === req.params.messageId);
+    const scene = message?.role === "assistant" && message.status === "complete" && validateBoard(message.board)?.scene;
+    if (!scene) throw new ApiError(404, "NO_ILLUSTRATION", "لا توجد صورة لهذا الشرح.");
+    const { bytes, mime } = await illustrate({ owner: String(req.user._id), id: req.params.messageId, scene });
+    res.set("Cache-Control", "private, no-store").type(mime).send(bytes);
+  });
+
   const createChat = asyncHandler(async (req, res) => res.status(201).json({ chat: chatDto(await chats.createChat(req.user._id, validateChatInput(req.body))) }));
+
+  const saveBoard = asyncHandler(async (req, res) => {
+    const owner = req.user._id;
+    const chat = await chats.findOwnChat(owner, req.params.chatId);
+    const index = chat.messages.findIndex(m => String(m._id) === req.params.messageId);
+    const answer = chat.messages[index], question = chat.messages[index - 1];
+    if (question?.role !== "user" || answer?.role !== "assistant" || answer.status !== "complete" || !answer.content)
+      throw new ApiError(404, "BOARD_NOT_FOUND", "لم يكتمل الشرح بعد.");
+    if (answer.boardSnapshot) return res.json({ chatId: String(chat._id) });
+    const board = validateBoard(answer.board);
+    const boardImage = Buffer.isBuffer(req.body) && req.body.length ? req.body : null;
+    if (boardImage && (!board?.scene || !rasterType(boardImage)))
+      throw new ApiError(400, "INVALID_BOARD_IMAGE", "تعذّر حفظ الصورة.");
+    const saved = await chats.saveBoard(owner, answer._id, {
+      title: question.content.trim().slice(0, 60),
+      messages: [
+        { role: "user", content: question.content, status: "complete" },
+        { role: "assistant", content: answer.content, status: "complete", boardSnapshot: true,
+          ...(answer.sources?.length && {sources: answer.sources}),
+          ...(board && { board }), ...(boardImage && { boardImage }) },
+      ],
+    });
+    res.json({ chatId: String(saved._id) });
+  });
 
   const listChats = asyncHandler(async (req, res) => res.json({ chats: (await chats.listChats(req.user._id)).map(chatSummaryDto) }));
 
@@ -48,7 +84,15 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
     if (res.destroyed) cancelOnClose();
 
     try {
-      const history = chats.historyFor(chat);
+      // Personal study reports stay on the authenticated API, including on
+      // subsequent turns. Never send grades or study habits to the upstream.
+      const messages = chat.messages.filter((message,index) =>
+        message.meta?.model !== INSIGHT_MODEL &&
+        !(message.role === "user" && chat.messages[index + 1]?.meta?.model === INSIGHT_MODEL));
+      const history = chats.historyFor({ messages });
+      const last = chat.messages.at(-1);
+      const previousLesson = last?.role === "assistant" && last.status === "complete"
+        ? last.sources?.find(source => source.via === "faiss")?.lesson : undefined;
       const userMessage = await chats.addUserMessage(chat, content);
 
       // Opened before any byte is written: if the AI service is down the
@@ -57,7 +101,18 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       let events;
       try {
         upstream.signal.throwIfAborted();
-        events = await openStream({ question: content, history, signal: upstream.signal });
+        const profile = { grade: req.user.grade, stream: req.user.stream };
+        if (isStudyQuestion(content)) {
+          const answer = await insights(req.user, content);
+          upstream.signal.throwIfAborted();
+          events = [
+            { type: "meta", model: INSIGHT_MODEL },
+            { type: "delta", text: answer },
+            { type: "done", answer, refused: false },
+          ];
+        } else {
+          events = await openStream({ question: content, history, profile, previousLesson, signal: upstream.signal });
+        }
       } catch (error) {
         const failure = upstream.signal.aborted ? upstream.signal.reason : error;
         const errorCode = failure.code || (upstream.signal.aborted ? INTERRUPTED.code : "AI_UNAVAILABLE");
@@ -72,16 +127,25 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders?.();
 
-      const send = (event) => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(event)}\n`); };
+      const write = (event) => {
+        if (event.type === "done" && event.board?.scene && imageEnabled()) event = { ...event, imageEnabled: true };
+        if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(event)}\n`);
+      };
       const messageId = new mongoose.Types.ObjectId();
+      // The save button needs a durable source message as soon as done arrives.
+      let completed;
       const result = await relayTutorStream({
         events,
-        send,
+        send(event) {
+          if (event.type === "done") completed = event;
+          else write(event);
+        },
         interruption: () => (upstream.signal.reason?.code === TIMEOUT.code ? TIMEOUT : INTERRUPTED),
         ids: { chatId: String(chat._id), messageId: String(messageId), userMessageId: String(userMessage._id) }
       });
 
       await chats.saveAssistantMessage(ownerId, chat._id, messageId, result);
+      if (completed) write(completed);
       if (!res.writableEnded) res.end();
     } finally {
       clearTimeout(timer);
@@ -90,5 +154,5 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
     }
   });
 
-  return { createChat, listChats, getChat, deleteChat, streamMessage };
+  return { createChat, listChats, getChat, deleteChat, streamMessage, image, saveBoard };
 }

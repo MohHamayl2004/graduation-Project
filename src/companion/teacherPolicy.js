@@ -24,14 +24,16 @@ export class SpeechAuthorization {
     if (!user) return null;
     if (user.id !== this.userId) {
       this.userId = user.id;
-      this.authorized = isSpeechRequest(user.content);
-      this.pending = null;
+      this.authorized = user.voiceInput === true || user.boardRequested === true || isSpeechRequest(user.content);
+      // A fast local turn can finish before React renders the streaming state.
+      this.pending = this.authorized && user.id?.startsWith?.("local-user-") ? user.id : null;
     }
     const message = messages.at(-1);
     if (messages.length - 1 <= userIndex || message?.role !== "assistant") return null;
     // The streaming API replaces a local assistant ID with its server ID.
     if (message.status === "streaming" && this.authorized) this.pending = user.id;
-    if (message.status !== "complete" || !message.content || this.pending !== user.id || !this.authorized) return null;
+    const finished = message.status === "complete" || (user.voiceInput && message.status === "refused");
+    if (!finished || !message.content || this.pending !== user.id || !this.authorized) return null;
     this.authorized = false;
     this.pending = null;
     return message;

@@ -1,6 +1,7 @@
 import {bookTutorQuestion} from "../../shared/lessonBook.js";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
+import { imageEnabled, rasterType } from "./tutorImage.js";
 import AIChat from "../models/AIChat.js";
 
 // How much of the conversation the AI service sees for a follow-up question.
@@ -16,6 +17,10 @@ export const messageDto = (message) => ({
   content: message.content,
   status: message.status,
   sources: message.sources || [],
+  ...(message.board && { board: message.board }),
+  ...(message.boardSnapshot && { boardSnapshot: true }),
+  ...(message.boardImage && { boardImage: `data:${rasterType(message.boardImage)};base64,${message.boardImage.toString("base64")}` }),
+  ...(message.board?.scene && imageEnabled() && { imageEnabled: true }),
   calculation: message.calculation?.answer ? { answer: message.calculation.answer, facts: message.calculation.facts || [] } : null,
   createdAt: message.createdAt
 });
@@ -33,6 +38,15 @@ export async function findOwnChat(ownerId, chatId) {
 }
 
 export const createChat = (ownerId, { title } = {}) => AIChat.create({ owner: ownerId, ...(title ? { title } : {}) });
+
+// Copy one exchange atomically. Repeating a save returns the same notebook chat
+// without overwriting follow-up questions or requiring the original chat later.
+export async function saveBoard(owner, answerId, { title, messages }) {
+  const filter = { owner, boardSource: answerId };
+  return AIChat.findOneAndUpdate(filter, {
+    $setOnInsert: { title, messages, createdAt: new Date(), updatedAt: new Date() },
+  }, { upsert: true, returnDocument: "after", timestamps: false, runValidators: true }).select("_id");
+}
 
 export const listChats = (ownerId) => AIChat.find({ owner: ownerId }).select("title createdAt updatedAt").sort({ updatedAt: -1 }).limit(100).lean();
 
@@ -67,6 +81,7 @@ export async function saveAssistantMessage(ownerId, chatId, messageId, result) {
     content: result.content || "",
     status: result.status,
     sources: result.sources || [],
+    ...(result.board && { board: result.board }),
     ...(result.calculation ? { calculation: result.calculation } : {}),
     meta: result.meta || {}
   };

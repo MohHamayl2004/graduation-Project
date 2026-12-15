@@ -5,6 +5,7 @@ import AssistantMessage from "./components/AssistantMessage";
 import Composer from "./components/Composer";
 import MathText from "./components/MathText";
 import ChatScrollbar from "./components/ChatScrollbar";
+import { SavedBoard } from "../../companion/TeacherBoard.jsx";
 
 // Only follow the answer down while the student is already at the bottom:
 // scrolling up to reread must not be yanked back by every new word.
@@ -20,7 +21,8 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
 
   useEffect(() => {
     const el = list.current;
-    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+    if (el && messages.length === 2 && messages[1]?.boardSnapshot) el.scrollTop = 0;
+    else if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   const onScroll = () => {
@@ -34,7 +36,6 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
         <div className="flex w-full flex-wrap items-center gap-2 ps-16 lg:w-auto lg:ps-0 sm:gap-3">
           <div className="flex flex-wrap items-center gap-2 sm:border-e sm:border-border sm:pe-6">
             <h2 className="font-display text-xl font-semibold text-ink">معلّم نبراس الذكي</h2>
-            <div className="rounded-md bg-accent-tint px-2 py-1 text-xs font-semibold text-accent">الوحدة الأولى: التفاضل</div>
           </div>
           {signedIn && (
             <button
@@ -50,7 +51,7 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
         </div>
         <div className="flex items-center gap-2 text-ink-muted">
           {signedIn && speech?.speechEnabled && <button type="button"
-            disabled={busy || (!['playing', 'loading', 'blocked'].includes(speech.playback) && !messages.some(m => m.role === 'assistant' && ['complete', 'refused'].includes(m.status) && m.content))}
+            disabled={!['playing', 'loading'].includes(speech.playback) && (busy || (speech.playback !== 'blocked' && !messages.some(m => m.role === 'assistant' && ['complete', 'refused'].includes(m.status) && m.content)))}
             onClick={['playing', 'loading'].includes(speech.playback) ? speech.interrupt : speech.playLatest}
             className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-sm disabled:opacity-50">
             {['playing', 'loading'].includes(speech.playback) ? <Square size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
@@ -90,6 +91,8 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
                   <div key={message.id} dir="auto" className="tutor-user-message chat-message ms-auto max-w-[95%] whitespace-pre-wrap break-words rounded-2xl rounded-es-md bg-primary px-4 py-3 text-base leading-8 text-white shadow-sm sm:max-w-[78%] sm:px-6 sm:py-5">
                     <MathText text={message.content} />
                   </div>
+                ) : message.boardSnapshot ? (
+                  <SavedBoard key={message.id} message={message} />
                 ) : (
                   <AssistantMessage key={message.id} message={message} isLatest={index === messages.length - 1} actionsDisabled={busy} onAction={send} />
                 )

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { localSignup, localAddress } from "../config/localSignup.js";
 import { consumeCode, sendCode, googleIdentity } from "../services/identity.js";
 import { emailOfInput, validatePassword } from "../validation/authValidation.js";
 import bcrypt from "bcrypt";
@@ -19,15 +20,18 @@ function student(body) {
   const input = validateSignupInput({ ...body, subscriptionTier: "free" });
   if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(input.email))
     throw new ApiError(400, "EMAIL", "تحقق من البريد الإلكتروني");
-  if (!["scientific", "literary", "commercial", "industrial"].includes(input.stream))
-    throw new ApiError(400, "STREAM", "اختر مسارًا متاحًا");
   return input;
 }
 const conflict = () =>
   new ApiError(409, "EMAIL_ALREADY_EXISTS", "البريد مسجل مسبقًا. استخدم طريقة الدخول الأصلية.");
 export const signup = asyncHandler(async (req, res) => {
-  const { email } = student(req.body);
+  const input = student(req.body);
+  const { email } = input;
   if (await User.exists({ email })) throw conflict();
+  if (localSignup(req)) {
+    await registerStudent({ ...input, email: localAddress(email) }, { localSignupEmail: email });
+    return res.status(201).json({ registered: true, local: true });
+  }
   await sendCode(email);
   res.status(202).json({ expiresIn: 600 });
 });
@@ -86,7 +90,11 @@ export const profile = asyncHandler(async (req, res) => {
 });
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = validateLoginInput(req.body);
-  const user = await User.findOne({ email }).select("+passwordHash");
+  let user = await User.findOne({ email }).select("+passwordHash");
+  if (user?.localSignupEmail) user = null;
+  if (!user && localSignup(req)) {
+    user = await User.findOne({ email: localAddress(email), localSignupEmail: email }).select("+passwordHash");
+  }
   // Legacy $2y$ hashes use the same bcrypt algorithm as $2b$.
   const hash = user?.passwordHash?.replace(/^\$2y\$/, "$2b$");
   if (user?.googleId || !hash || !(await bcrypt.compare(password, hash)))

@@ -1,3 +1,7 @@
+import { Activity } from "./studyActivity.js";
+import { LearningPath } from "./learningPath.js";
+import { FocusTimer } from "./focusTimer.js";
+import MapPlan from "../models/MapPlan.js";
 import User from "../models/User.js";
 import Membership from "../models/Membership.js";
 import Workspace from "../models/Workspace.js";
@@ -23,7 +27,8 @@ export async function deleteStudent(actor, student, input, reason) {
   await Promise.all([
     Membership.deleteMany({ $or: [{ userId: student._id }, { workspaceId: { $in: personal.map((w) => w._id) } }] }),
     Workspace.deleteMany({ ownerId: student._id, type: "PERSONAL" }), Material.deleteMany({ userId: student._id }),
-    ...[StudyPlan, LearningAssessment, AIChat, Analysis, Lecture, Quiz, QuizAttempt, Progress, LessonResult, QuizResult].map((model) => model.deleteMany({ owner: student._id }))
+    Activity.deleteOne({_id:student._id}),
+    ...[LearningPath,FocusTimer,MapPlan,StudyPlan, LearningAssessment, AIChat, Analysis, Lecture, Quiz, QuizAttempt, Progress, LessonResult, QuizResult].map((model) => model.deleteMany({ owner: student._id }))
   ]);
   // Financial receipts and the admin audit are retained; study records are removed.
   await AdminEvent.create({ actor: actor._id, student: student._id, action: "delete", reason, details: { deletedEmail: student.email, fullName: student.fullName } });

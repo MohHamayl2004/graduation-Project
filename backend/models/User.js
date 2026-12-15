@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: ["ACTIVE", "INACTIVE"], default: "ACTIVE" },
     role: { type: String, enum: ["student", "admin"], default: "student", index: true },
     googleId: { type: String, unique: true, sparse: true },
+    localSignupEmail: { type: String, immutable: true },
     nameAvailableAt: Date, nameChangedAt: Date, sessionVersion: Number, verifiedAt: Date,
     city: { type: String, trim: true },
     blockReason: String,

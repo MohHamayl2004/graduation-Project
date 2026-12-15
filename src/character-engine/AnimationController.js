@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { damping, rotateInFrame, vector } from './motionMath.js';
+import { damping, vector } from './motionMath.js';
+import { TeacherMotion, MOTION_PREVIEWS } from './TeacherMotion.js';
+export { MOTION_PREVIEWS };
 import { getBodyFrame, solveSafeArm, enforceArmSafety } from './ArmConstraints.js';
 import { TeachingGestureState } from './TeachingGestureState.js';
 import { greetingEnvelope, gestureTarget } from './TeachingPoses.js';
 import { gestureState, normalizeGesture } from './gestureContract.js';
 
-export const CHARACTER_STATES = ['idle', 'listening', 'thinking', 'speaking', 'explaining', 'celebrating', 'greeting', 'talking_left_hand', 'talking_right_hand', 'switching_hands', 'pointing', 'encouraging'];
+export const CHARACTER_STATES = ['idle', 'listening', 'thinking', 'speaking', 'explaining', 'celebrating', 'greeting', 'talking_left_hand', 'talking_right_hand', 'switching_hands', 'pointing', 'encouraging', 'relaxed', 'both_hands', 'clapping', 'walking', 'board', 'turn', 'writing', 'shake', 'nod'];
 const baseState = state => ({ greeting:'idle', talking_left_hand:'speaking', talking_right_hand:'speaking', switching_hands:'speaking', pointing:'explaining', encouraging:'idle' }[state] || state);
 export class AnimationController {
   constructor(rig, { clips = [], root = rig.root } = {}) {
@@ -15,7 +17,31 @@ export class AnimationController {
     this.actions = Object.fromEntries(clips.map(clip => [clip.name, this.mixer.clipAction(clip)]));
     this.armPose = new Map();
     this.teacher = new TeachingGestureState();
+    this.motion = new TeacherMotion(rig);
     this.state = null; this.setState('idle');
+  }
+  configure(options) { this.motion.configure(options); }
+  preview(name) {
+    if (!MOTION_PREVIEWS.includes(name)) return false;
+    this.cancelGestures();
+    this.lastGesture = null;
+    this.setState('idle');
+    this.stateStart = this.teacher.clock;
+    if (name.startsWith('point_')) return this.playGesture('point', {side: name.slice(6), duration: 2.4});
+    if (name === 'wave') return this.greet({force:true});
+    this.setState(name);
+    this.previewUntil = this.teacher.clock + ({nod:1.15, shake:1.6, turn:2.2}[name] || 5);
+    return true;
+  }
+  get motionState() {
+    if (this.teacher.greetingStart != null) return 'ENCOURAGING';
+    if (this.gesture?.name === 'point') return 'POINTING';
+    if (this.state === 'idle' && this.speaking) return 'SPEAKING';
+    if (this.state === 'idle' && this.teacher.clock < this.returnUntil) return 'RETURNING_TO_IDLE';
+    if (this.weights.board > .5) return 'POINTING';
+    return ({relaxed:'IDLE', board:'POINTING', writing:'EXPLAINING', both_hands:'EXPLAINING',
+      clapping:'CELEBRATING', nod:'ENCOURAGING', shake:'THINKING', turn:'POINTING',
+      greeting:'ENCOURAGING', encouraging:'ENCOURAGING', pointing:'POINTING'})[this.state] || baseState(this.state).toUpperCase();
   }
   playClip(clip) {
     if (!clip?.tracks?.length) return false;
@@ -42,6 +68,8 @@ export class AnimationController {
   setState(state) {
     if (!CHARACTER_STATES.includes(state) || state === this.state) return;
     const previous = this.state;
+    this.stateStart = this.teacher.clock;
+    if (state === 'idle' && previous) this.returnUntil = this.stateStart + .46;
     const previousFreeSide = this.teacher.getSnapshot().freeSide || 'right';
     this.state = state;
     if (state === 'greeting') { this.greetingReturn = previous === 'greeting' ? 'idle' : previous || 'idle'; this.teacher.greet({force:true}); }
@@ -69,14 +97,25 @@ export class AnimationController {
   switchHands() { this.gesture = null; return this.teacher.switchHands(); }
   getTeachingSnapshot() {
     const state = { ...this.teacher.getSnapshot(), reducedMotion: Boolean(this.reducedMotion) };
-    return { ...state, greetingWeight: state.greetingElapsed === null ? 0 : greetingEnvelope(state.greetingElapsed), pointingSide: this.gesture?.name === 'point' ? this.gesture.side : this.state === 'pointing' ? state.freeSide || 'right' : null, gestureName:this.gesture?.name || null, pocketInsertionSupported:false };
+    const pointingSide = this.weights.board > .5 ? this.motion.boardSide
+      : this.gesture?.name === 'point' ? this.gesture.side
+      : this.state === 'pointing' ? state.freeSide || 'right' : this.state === 'writing' ? 'left' : null;
+    return { ...state, motionState:this.motionState,
+      greetingWeight: state.greetingElapsed === null || this.reducedMotion ? 0 : greetingEnvelope(state.greetingElapsed) * this.motion.intensity,
+      pointingSide, gestureName:this.gesture?.name || null, pocketInsertionSupported:false };
   }
-  cancelGestures() { this.gesture = null; this.contextualEnd = null; this.teacher.returnToIdle(); this.nextGesture = this.teacher.clock + 5; }
+  cancelGestures() { this.previewUntil = Infinity; this.gesture = null; this.contextualEnd = null; this.teacher.returnToIdle(); this.nextGesture = this.teacher.clock + 5; }
   update(delta, elapsed) {
     this.elapsed = Number.isFinite(elapsed) ? elapsed : this.elapsed + Math.max(0, delta || 0);
     const alpha = damping(8, delta);
-    for (const state of CHARACTER_STATES) this.weights[state] += ((state === baseState(this.state) ? 1 : 0) - this.weights[state]) * alpha;
-    this.teacher.setSpeaking(['speaking','explaining','talking_left_hand','talking_right_hand','switching_hands','pointing'].includes(this.state));
+    if (this.teacher.clock >= this.previewUntil) { this.cancelGestures(); this.setState('idle'); }
+    const cueBoard = this.speaking && this.boardSide && this.voiceTime < 2.4 &&
+      ['explaining','pointing'].includes(this.state);
+    if (cueBoard) this.motion.boardSide = this.boardSide;
+    else if (this.weights.board < .01) this.motion.boardSide = 'left';
+    const activeState = cueBoard ? 'board' : this.speaking && this.state === 'idle' ? 'speaking' : baseState(this.state);
+    for (const state of CHARACTER_STATES) this.weights[state] += ((state === activeState ? 1 : 0) - this.weights[state]) * alpha;
+    this.teacher.setSpeaking(['speaking','explaining','board'].includes(activeState));
     this.teacher.update(delta, {reducedMotion:this.reducedMotion,busy:Boolean(this.gesture)});
     if (this.contextualEnd !== null && this.contextualEnd !== undefined && this.teacher.clock >= this.contextualEnd) { this.contextualEnd = null; this.setState('speaking'); }
     if (this.state === 'greeting' && this.teacher.getSnapshot().greetingElapsed === null) this.setState(this.greetingReturn || 'idle');
@@ -114,14 +153,13 @@ export class AnimationController {
         return binding.objectName === 'bones' ? binding.objectIndex : binding.nodeName;
       }));
     }
-    const time = this.reducedMotion ? 0 : this.elapsed;
+    const time = this.reducedMotion || (!this.motion.naturalIdle && this.state === 'idle' && !this.speaking && !this.gesture) ? 0 : this.elapsed;
     const w = this.weights;
     const bodyFrame = getBodyFrame(this.rig);
-    rotateInFrame(this.rig.bones.Spine, bodyFrame.quaternion, Math.sin(time * 1.25) * .008 + w.listening * .025, 0, Math.sin(time * .43) * .009);
-    rotateInFrame(this.rig.bones.Head, bodyFrame.quaternion, Math.sin(time * .72) * .016 + w.listening * .04, Math.sin(time * .37) * .025 + w.thinking * .09, w.thinking * .025);
+    this.motion.update(this, delta, bodyFrame.quaternion);
     if (!this.reducedMotion && !this.gesture && !teaching.switching && !teaching.greetingWeight && this.teacher.clock >= this.nextGesture && (w.speaking + w.explaining > .6)) {
       this.playGesture(this.gestureIndex % 2 ? 'emphasis' : 'explain', { side: teaching.freeSide || 'right', automatic:true });
-      this.gestureIndex++; this.nextGesture = this.teacher.clock + 5.5 + (this.gestureIndex % 3) * 1.4;
+      this.gestureIndex++; this.nextGesture = this.teacher.clock + 5.5 + Math.random() * 3;
     }
     let envelope = 0;
     if (this.gesture) {
@@ -138,6 +176,7 @@ export class AnimationController {
       const shoulder = position(upper), first = shoulder.distanceTo(position(lower)), second = position(lower).distanceTo(position(hand)), length = first + second;
       const base = vector(this.rig.calibration.armDirections[side]).normalize().multiplyScalar(first)
         .add(vector(this.rig.calibration.forearmDirections?.[side] || [sign * .16, -.92, .34]).normalize().multiplyScalar(second));
+      const neutral = frame.toBody(shoulder.clone().add(frame.direction(base)));
       const speech = teaching.switching ? 0 : w.speaking + w.explaining;
       const wave = this.reducedMotion ? 0 : Math.sin(time * 1.15 + (side === 'left' ? 0 : 1.8));
       base.z += length * (speech * (.19 + wave * .035) + w.explaining * .12);
@@ -160,11 +199,17 @@ export class AnimationController {
       if (side === 'right' && teaching.greetingWeight) {
         targetBody.lerp(vector(gestureTarget('greeting',side,landmarks,time,this.reducedMotion)),teaching.greetingWeight);
       }
+      if (this.gesture?.name === 'point' && active) {
+        targetBody.x += sign * .47 * length * envelope;
+      }
+      this.motion.arm(targetBody, neutral, frame.toBody(shoulder), side, length, w, teaching);
       // Smooth in body coordinates so a root transform cannot leave stale
       // world-space target positions behind.
-      const previous = this.armPose.get(side) || frame.toBody(position(hand));
+      const previous = this.armPose.get(side) || neutral.clone();
       previous.lerp(targetBody, damping(14, delta)); this.armPose.set(side, previous);
-      const pole = side === 'right' && teaching.greetingWeight > .001
+      const pole = this.motion.clap > .1
+        ? shoulder.clone().add(frame.direction(new THREE.Vector3(sign * .45, -1, -.2)))
+        : side === 'right' && teaching.greetingWeight > .001
         ? shoulder.clone().add(frame.direction(vector(this.rig.calibration.elbowPoles?.right || [-.35,-.2,-.9]).lerp(new THREE.Vector3(-1,-.45,.35),teaching.greetingWeight))) : undefined;
       solveSafeArm(this.rig, side, frame.toWorld(previous), { weight: this.activeAction && this.clipBones.has(upper.name) ? .2 : 1, pole });
       enforceArmSafety(this.rig, side);

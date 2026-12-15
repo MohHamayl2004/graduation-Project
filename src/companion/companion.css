@@ -46,6 +46,7 @@
   filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.65))
     drop-shadow(3px 6px 5px rgb(0 0 0 / 0.12));
 }
+.nipras-companion-stop,
 .nipras-companion-menu-trigger,
 .nipras-companion-restore {
   pointer-events: auto;
@@ -63,6 +64,7 @@
   font: inherit;
   font-size: 12px;
 }
+.nipras-companion-stop,
 .nipras-companion-menu-trigger {
   position: absolute;
   bottom: 0;
@@ -70,6 +72,15 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
+.nipras-companion-stop {
+  bottom: 46px;
+  background: #992f36;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.nipras-companion-stop:hover { background: #80232a; }
+.nipras-companion-stop:focus-visible { outline: 3px solid #eebc44; }
 .nipras-companion-restore {
   position: fixed;
   bottom: 18px;

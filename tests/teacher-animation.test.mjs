@@ -27,7 +27,11 @@ test("visemes animate during playback and close immediately afterward", () => {
 });
 
 test("the teacher stays in its sidebar container for both playback states", async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
+  // This one-shot SSR check doesn't need a workspace watcher or browser dependency scan.
+  const server = await createServer({
+    configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true }, appType: "custom", logLevel: "error",
+  });
   try {
     const { default: TeacherCharacter } = await server.ssrLoadModule('/src/pages/AITutor/components/TeacherCharacter.jsx');
     for (const [playback, state] of [[undefined, 'idle'], ['playing', 'speaking'], ['cancelled', 'idle']]) {
@@ -40,7 +44,7 @@ test("the teacher stays in its sidebar container for both playback states", asyn
 });
 
 test("the teacher model contains the supported visemes", async () => {
-  const bytes = await readFile(new URL('../src/assets/images/male.glb', import.meta.url));
+  const bytes = await readFile(new URL('../src/assets/images/female.glb', import.meta.url));
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
   const names = gltf.meshes.flatMap(mesh => mesh.extras?.targetNames || []);
   for (const name of ['viseme_aa', 'viseme_E', 'viseme_O', 'viseme_PP']) assert.ok(names.includes(name));

@@ -1,0 +1,63 @@
+.lesson-groups, .lesson-fraction, .lesson-steps {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0 auto 24px;
+  padding: 0;
+  list-style: none;
+}
+.lesson-set, .lesson-steps li div {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #b4dccb;
+  background: #ecfaf3;
+  border-radius: 16px;
+  text-align: center;
+}
+.lesson-set {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.lesson-set + .lesson-set { background: #fef6df; border-color: #ebcd85; }
+.lesson-set span, .lesson-steps span { display: block; font-size: 32px; line-height: 1.35; }
+.lesson-set small { display: block; font-size: 15px; font-weight: 700; }
+.lesson-set span, .lesson-fraction i, .lesson-steps li {
+  opacity: clamp(0, (var(--progress, 0) - var(--start)) * var(--count) * 3, 1);
+}
+.lesson-fraction { gap: 3px; border-radius: 10px; overflow: hidden; }
+.lesson-fraction span { flex: 1; height: 74px; background: #dce7e1; }
+.lesson-fraction i { display: block; background: #168161; height: 100%; }
+.lesson-steps { flex-wrap: wrap; }
+.lesson-steps li {
+  flex: 1 1 96px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.lesson-steps li div { padding: 10px 6px; overflow-wrap: anywhere; }
+.lesson-image { text-align: center; font-size: 14px; margin-bottom: 16px; }
+.lesson-image img { width: min(100%,340px); border-radius: 14px; margin: auto; }
+.teacher-board .lesson-image button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: #136651;
+  color: white;
+}
+.teacher-board .lesson-image button:hover { background: #124c40; }
+.lesson-image button:disabled { cursor: wait; }
+.lesson-image [role=status] { display: block; }
+@media (max-width: 600px) {
+  .lesson-steps { flex-direction: column; }
+  .lesson-steps li { flex: auto; flex-direction: column; }
+  .lesson-steps li div { width: 100%; }
+  .lesson-steps li svg { transform: rotate(-90deg); }
+  .lesson-set span { font-size: 23px; }
+}

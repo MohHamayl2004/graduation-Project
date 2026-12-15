@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { effectiveSubscription } from "../../shared/subscriptions.js";
 import { skipSubscriptionCheck } from "../utils/subscriptionAccess.js";
 import { canTeacherNavigate } from "./teacherPolicy.js";
+import { boardRequest } from "./boardRequest.js";
 import { planVoiceAction, currentVoiceQuestion } from "./voiceActions.js";
 
 // Only allowlisted actions reach the router; model output never executes code.
@@ -36,6 +37,10 @@ export function useVoiceNavigation({
         return;
       const current = latest.current,
         command = matchCommand(text);
+      if (!assessmentAnswer.current && boardRequest(text)) {
+        await current.chat.send(text, { voiceInput: true });
+        return;
+      }
       if (!command) {
         if (
           /^(?:يا\s+نبراس[،,\s]*)?(?:افتح|انتقل|خذني|وديني|open\b|navigate\b)/i.test(
@@ -46,7 +51,7 @@ export function useVoiceNavigation({
           return;
         }
         if (assessmentAnswer.current) assessmentAnswer.current(text);
-        else await current.chat.send(text);
+        else await current.chat.send(text, { voiceInput: true });
         return;
       }
       const action = planVoiceAction(command, {
@@ -76,7 +81,7 @@ export function useVoiceNavigation({
         return;
       }
       if (action.type === "ask") {
-        await current.chat.send(action.question);
+        await current.chat.send(action.question, { voiceInput: true });
         return;
       }
       if (action.type === "navigate" && canTeacherNavigate(action.to)) {

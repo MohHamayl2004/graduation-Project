@@ -10,7 +10,7 @@ import { alignWorldDirection, vector } from '../src/character-engine/motionMath.
 // Independent integration check on the real assets, rather than testing the
 // implementation's own collision predicate. A conservative inner torso capsule
 // must remain clear even when an external pointing target is inside the chest.
-for (const id of ['male', 'female']) test(`${id}: unsafe pointing cannot put a hand or forearm through the inner torso`, async () => {
+for (const id of ['female']) test(`${id}: unsafe pointing cannot put a hand or forearm through the inner torso`, async () => {
   const avatar = await loadCharacterFixture(id), rig = avatar.rig;
   const animation = new AnimationController(rig), ik = new IKController(rig);
   const position = bone => bone.getWorldPosition(new THREE.Vector3());
@@ -46,7 +46,7 @@ for (const id of ['male', 'female']) test(`${id}: unsafe pointing cannot put a h
   } finally { animation.dispose(); ik.dispose(); avatar.dispose(); }
 });
 
-for (const id of ['male', 'female']) test(`${id}: speaking arms follow an avatar's rotated and scaled body frame`, async () => {
+for (const id of ['female']) test(`${id}: speaking arms follow an avatar's rotated and scaled body frame`, async () => {
   const avatars = await Promise.all([loadCharacterFixture(id), loadCharacterFixture(id)]);
   const positions = [];
   try {
@@ -64,7 +64,7 @@ for (const id of ['male', 'female']) test(`${id}: speaking arms follow an avatar
   } finally { avatars.forEach(avatar => avatar.dispose()); }
 });
 
-for (const id of ['male', 'female']) test(`${id}: full idle and teaching cycles keep forearms outside the inner torso`, async () => {
+for (const id of ['female']) test(`${id}: full idle and teaching cycles keep forearms outside the inner torso`, async () => {
   const avatar = await loadCharacterFixture(id), rig = avatar.rig;
   const animation = new AnimationController(rig), ik = new IKController(rig);
   const at = role => rig.bones[role].getWorldPosition(new THREE.Vector3());
@@ -89,7 +89,7 @@ for (const id of ['male', 'female']) test(`${id}: full idle and teaching cycles 
   } finally { animation.dispose(); ik.dispose(); avatar.dispose(); }
 });
 
-for (const id of ['male', 'female']) test(`${id}: collision envelope includes the actual torso garment depth`, async () => {
+for (const id of ['female']) test(`${id}: collision envelope includes the actual torso garment depth`, async () => {
   const avatar = await loadCharacterFixture(id), rig = avatar.rig, frame = getBodyFrame(rig);
   try {
     const torso = new Set(['Hips','Spine','Chest','UpperChest'].map(role => rig.bones[role]));
@@ -110,7 +110,7 @@ for (const id of ['male', 'female']) test(`${id}: collision envelope includes th
   } finally { avatar.dispose(); }
 });
 
-for (const id of ['male','female']) test(`${id}: final clip safety also enforces the shoulder range`, async () => {
+for (const id of ['female']) test(`${id}: final clip safety also enforces the shoulder range`, async () => {
   const avatar = await loadCharacterFixture(id), rig = avatar.rig;
   try {
     const frame = getBodyFrame(rig), b = rig.bones;

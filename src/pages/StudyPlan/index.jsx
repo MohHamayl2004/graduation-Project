@@ -1,238 +1,233 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Atom, BookOpen, Calculator, FlaskConical, MapPin } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, Check, Clock3, PencilLine } from "lucide-react";
 import Sidebar from "../../components/layout/Sidebar";
 import { useLearning } from "../../hooks/useLearning";
-import { subjectsFor, week, days } from "../../../shared/learningMap";
+import { localDate, localClock } from "../../../shared/learningMap";
 import { streamLabel } from "../../../shared/academicStreams";
-import "./map.css";
+import Arc from "./Arc";
+import CourseDialog from "./CourseDialog";
+import SubjectArt from "./SubjectArt";
+import { bookUrl, colors, nameOf, progress } from "./course";
+import "./courses.css";
 
-function Track({ subject, start, choose }) {
-  const [unit, setUnit] = useState(() =>
-    subject.units.find((u) => u.lessons.some((l) => l.id === start && start !== subject.lessons[0].id)),
-  );
-  const current = subject.lessons.find((l) => l.id === start);
-  const Icon =
-    { math: Calculator, artsMath: Calculator, physics: Atom, chemistry: FlaskConical }[subject.id] ||
-    BookOpen;
-  const earlier = (l) => current && subject.lessons.indexOf(l) < subject.lessons.indexOf(current);
+function Subject({ subject, data, open }) {
+  const { config, percent, next } = progress(subject, data);
   return (
-    <article className="path-card">
-      <h2>
-        <Icon />
-        {subject.title}
-      </h2>
-      <div className="path-options">
-        <button
-          aria-pressed={!!current && !unit}
-          onClick={() => {
-            setUnit(null);
-            choose(subject.lessons[0].id);
-          }}
-        >
-          أبدأ من الصفر
-        </button>
-        <button
-          aria-pressed={!!unit}
-          onClick={() => setUnit(subject.units.find((u) => u.id === current?.unitId) || subject.units[0])}
-        >
-          أكمّل من وين وصلت
-        </button>
-      </div>
-      <div className="path-rail">
-        {subject.units.map((u, i) => (
-          <button
-            key={u.id}
-            aria-pressed={unit === u}
-            onClick={() => setUnit(u)}
-            className={current?.unitId === u.id ? "here" : earlier(u.lessons.at(-1)) ? "prior" : ""}
-          >
-            <b>{current?.unitId === u.id ? <MapPin size={20} /> : earlier(u.lessons.at(-1)) ? "✓" : i + 1}</b>
-            {u.name}
-            <small>
-              {current?.unitId === u.id ? "البداية" : earlier(u.lessons.at(-1)) ? "سابق" : "قادمة"}
-            </small>
-          </button>
-        ))}
-      </div>
-      {unit && (
-        <label>
-          أول درس في {unit.name}
-          <select value={unit.id === current?.unitId ? start : ""} onChange={(e) => choose(e.target.value)}>
-            <option value="" disabled>
-              اختر درسًا
-            </option>
-            {unit.lessons.map((l) => (
-              <option key={l.id} value={l.id}>
-                {earlier(l) ? "✓ سابق · " : ""}
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
+    <button
+      type="button"
+      className="map-subject"
+      style={colors(subject.id)}
+      onClick={(e) => open(subject, config ? "view" : "edit", e)}
+    >
+      {config && (
+        <span className="map-check">
+          <Check size={14} />
+          {percent}٪
+        </span>
       )}
-      <p>{current ? "أبدأ من " + current.unit + " · " + current.label : "حدّد نقطة البداية"}</p>
-      {current && earlier(subject.lessons[0]) && (
-        <p className="text-green-800">
-          ✓ {subject.lessons.indexOf(current)} دروس سابقة حسب تصريحك، خارج حساب الإنجاز
-        </p>
+      <SubjectArt id={subject.id} />
+      <strong>{nameOf(subject)}</strong>
+      {config && (
+        <>
+          <small>{next?.label || "اكتملت الخطة"}</small>
+          <progress value={percent} max="100" aria-label="تقدّم الدراسة" />
+        </>
       )}
-    </article>
+      <span className="map-action">
+        {config ? "متابعة الدراسة" : "إعداد خطة المادة"}
+        <ArrowLeft size={16} />
+      </span>
+    </button>
   );
 }
-function Builder({ data, save, user }) {
-  const [subjects] = useState(() => subjectsFor(user.stream));
-  const [starts, setStarts] = useState(data.plan?.starts || {});
-  const [budgets, setBudgets] = useState(data.plan?.budgets || [60, 0, 60, 0, 60, 0, 0]);
-  const [hour, setHour] = useState(data.plan?.hour || "16:00");
-  const [dirty, setDirty] = useState(!data.plan),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const sessions = dirty ? week(subjects, starts, budgets, hour, data.done) : data.plan.sessions;
-  const count = subjects.filter((s) => starts[s.id]).length;
-  function change() {
-    setDirty(true);
-    setMessage("");
+
+function Sessions({ items, title }) {
+  return (
+    <section className="map-agenda">
+      <h2>{title}</h2>
+      {!items.length && <p>لا توجد جلسات مجدولة هنا.</p>}
+      {items.map((s) => (
+        <div key={[s.date, s.start, s.id].join("-")} className="map-session">
+          <div>
+            <b>
+              {s.day} · {s.date.slice(5)}
+            </b>
+            <small>
+              <Clock3 size={14} />
+              <bdi>
+                {s.start} – {s.end}
+              </bdi>
+            </small>
+          </div>
+          <div>
+            <strong>
+              {s.kind === "revision" && <em>مراجعة</em>} {s.label}
+            </strong>
+            <small>
+              {s.subject.split(" · ")[0]} · {s.topicLabel || s.unit}
+            </small>
+          </div>
+          {s.path ? (
+            <Link to={s.path}>افتح الدرس</Link>
+          ) : (
+            <a href={bookUrl(s.subjectId || s.id.split("-")[0])} target="_blank" rel="noreferrer">
+              فتح الكتاب
+            </a>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Plans({ configured, data, open }) {
+  const { plan, done } = data;
+  const today = localDate(),
+    now = localClock();
+  const upcoming = plan.sessions.filter(
+    (s) =>
+      (s.kind === "revision" || !done.includes(s.id)) &&
+      (s.date > today || (s.date === today && s.end > now)),
+  );
+  return (
+    <div className="map-plans">
+      {data.activity && <p className="map-activity">درست اليوم {Math.floor(data.activity.today/60)} من {data.activity.goal} دقيقة · {Math.floor(data.activity.week/60)} دقيقة خلال ٧ أيام · <Link className="map-link" to="/lectures">تابع دروسك</Link></p>}
+      <header>
+        <h2>خطط موادي</h2>
+        <button className="map-link" onClick={(e) => open(null, "schedule", e)}>
+          <CalendarDays size={18} /> تنظيم وقت الأسبوع
+        </button>
+      </header>
+      {configured.map((subject) => {
+        const { next, percent, reported, verified, config } = progress(subject, data);
+        return (
+          <article className="map-row" key={subject.id} style={colors(subject.id)}>
+            <span>
+              <SubjectArt id={subject.id} />
+            </span>
+            <div>
+              <h3>{nameOf(subject)}</h3>
+              <small>{next ? next.unit + " · " + next.label : "اكتملت الدروس المخططة"}</small>
+            </div>
+            <div>
+              <progress value={percent} max="100" aria-label="تقدّم الدراسة" /> {percent}٪
+              <small>
+                داخل نبراس {verified} · من كتابك {reported}
+              </small>
+              {config.selfReported.length > 0 && (
+                <small>{config.selfReported.length} دروس سابقة حسب إفادتك</small>
+              )}
+            </div>
+            <button
+              className="map-link"
+              data-testid={"edit-" + subject.id}
+              onClick={(e) => open(subject, "edit", e)}
+            >
+              <PencilLine size={15} /> تعديل
+            </button>
+            <button className="map-primary" onClick={(e) => open(subject, "view", e)}>
+              متابعة الدراسة <ArrowLeft size={16} />
+            </button>
+          </article>
+        );
+      })}
+      <Sessions title="مهام اليوم" items={upcoming.filter((s) => s.date === today)} />
+      <Sessions title="الجلسات والمراجعات القادمة" items={upcoming.filter((s) => s.date !== today)} />
+      {!upcoming.length && (
+        <button className="map-link" onClick={(e) => open(null, "schedule", e)}>
+          إعداد أسبوع جديد
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Builder(state) {
+  const { data, user } = state;
+  const { subjects, plan, coverage } = data;
+  const [dialog, setDialog] = useState(null);
+  function open(subject, initial, event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setDialog({ subject, initial, origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } });
   }
-  async function submit() {
-    setBusy(true);
-    try {
-      await save({ starts, budgets, hour });
-      setDirty(false);
-      setMessage("✓ اعتُمدت خطتك");
-    } catch (e) {
-      setMessage(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const configured = subjects.filter((s) => plan?.configurations?.[s.id]);
   return (
     <>
-      <h1>خريطة دراستك</h1>
-      <p>
-        {streamLabel(user.stream)} · أعددت {count} من {subjects.length} مواد متاحة
-      </p>
-      <p className="my-3 text-sm">
-        تغطية جزئية من{" "}
-        <a href="https://www.moe.edu.ps/class12/books" className="underline">
-          كتب الوزارة ٢٠٢٥
-        </a>
-        . لم تُحسم متطلبات فوج ٢٠٢٦–٢٠٢٧ والاختيارات. استخدم كتاب فوجك للتأكد.
-      </p>
-      {!subjects.length ? (
-        <p>لم نوثّق كتب هذا الفرع بعد.</p>
-      ) : (
-        <fieldset disabled={busy} className="path-layout">
-          <div className="grid min-w-0 gap-5">
-            <a className="lg:hidden" href="#preview">
-              معاينة الأسبوع · {sessions.length} جلسات ↓
-            </a>
-            {subjects.map((s) => (
-              <Track
-                subject={s}
-                key={s.id}
-                start={starts[s.id]}
-                choose={(id) => {
-                  change();
-                  setStarts({ ...starts, [s.id]: id });
-                }}
-              />
-            ))}
+      <header className="map-intro">
+        <span>
+          الصف الثاني عشر <i /> {streamLabel(user.stream)}
+        </span>
+        <h1>خريطة دراستك</h1>
+        {subjects.length > 0 && <p>اختر مادة وحدّد نقطة البداية، وسنرتّب دروسك في جدول واحد يناسب وقتك.</p>}
+      </header>
+      {subjects.length ? (
+        <>
+          <Arc
+            items={subjects}
+            paused={!!dialog}
+            renderCard={(s) => <Subject subject={s} data={data} open={open} />}
+          />
+          <div className="map-count" data-testid="count" data-configured={configured.length} role="status">
+            <span>
+              {subjects.map((s) => (
+                <i key={s.id} className={plan?.starts?.[s.id] ? "is-set" : ""} />
+              ))}
+            </span>
+            أعددت {configured.length} من {subjects.length} مواد متاحة
           </div>
-          <aside className="path-preview" id="preview">
-            <section className="path-card">
-              <h2>وقتك هذا الأسبوع</h2>
-              <label>
-                وقت البداية بتوقيت فلسطين
-                <input
-                  type="time"
-                  value={hour}
-                  onChange={(e) => {
-                    change();
-                    setHour(e.target.value);
-                  }}
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2 my-4">
-                {days.map((day, i) => (
-                  <label key={day}>
-                    {day}
-                    <select
-                      value={budgets[i]}
-                      onChange={(e) => {
-                        change();
-                        setBudgets(budgets.map((n, j) => (i === j ? Number(e.target.value) : n)));
-                      }}
-                    >
-                      {Array.from({ length: 13 }, (_, k) => (
-                        <option key={k} value={30 * k}>
-                          {k ? k * 30 + " د" : "راحة"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              <p>٣٠ دقيقة تقديرية لكل درس. تُستبعد الدروس المنجزة من الجدول الجديد.</p>
-              <button
-                className="path-save"
-                disabled={count !== subjects.length || !sessions.length || !dirty}
-                onClick={submit}
-              >
-                {busy ? "حفظ…" : "اعتمد خطتي"}
-              </button>
-              <p role="status">{message}</p>
-              {!dirty && <button onClick={change}>إعداد أسبوع جديد</button>}
-              <details open>
-                <summary>
-                  {dirty ? "معاينة الأسبوع" : "الأسبوع المعتمد"} · {sessions.length} جلسات
-                </summary>
-                {!sessions.length && <p>اختر بداية ومهلة ٣٠ دقيقة على الأقل تنتهي قبل منتصف الليل.</p>}
-                {sessions.map((s) => (
-                  <div key={s.id} className="path-session">
-                    <small>
-                      {s.day} {s.date} ·{" "}
-                      <bdi>
-                        {s.start} – {s.end}
-                      </bdi>
-                    </small>
-                    <strong>
-                      {s.subject} · {s.label}
-                    </strong>
-                    <span>{s.unit}</span>
-                    {data.done.includes(s.id) ? (
-                      "✓ أنجزته"
-                    ) : s.path ? (
-                      <Link to={s.path}>افتح الدرس ←</Link>
-                    ) : (
-                      "من كتابك"
-                    )}
-                  </div>
-                ))}
-              </details>
-            </section>
-          </aside>
-        </fieldset>
+          {configured.length > 0 && <Plans configured={configured} data={data} open={open} />}
+          <details className="map-coverage">
+            <summary>تغطية المنهاج · كتب ٢٠٢٥</summary>
+            <p>
+              تغطية جزئية.{" "}
+              {coverage.officialIds?.length > 0 &&
+                "يسرد فهرس الوزارة " + coverage.officialIds.length + " كتب لهذا الفرع. "}
+              تتوفر خطط لـ {subjects.length} كتب، منها {coverage.contentIds.length} بمحتوى تفاعلي داخل نبراس.
+            </p>
+            <p>
+              تُجدول الفيزياء حسب الفصول والمطالعة لأول ست وحدات فقط. تحقّق من متطلبات فوجك في{" "}
+              <a href="https://www.moe.edu.ps/class12/books" target="_blank" rel="noreferrer">
+                فهرس الوزارة
+              </a>
+              .
+            </p>
+          </details>
+        </>
+      ) : (
+        <section className="map-empty">
+          <BookOpen size={40} />
+          <h2>نحتاج إلى فهرس موثّق لفرعك</h2>
+          <p>
+            لم يتوفر بعد ترتيب معتمد لدروس هذا الفرع في نبراس. لذلك لا يمكن إعداد جدول أو اختبار مستوى لهذه
+            المواد حاليًا.
+          </p>
+          <a href="https://www.moe.edu.ps/class12/books" target="_blank" rel="noreferrer">
+            تصفّح كتب الوزارة
+          </a>
+        </section>
       )}
+      {dialog && <CourseDialog {...state} {...dialog} close={() => setDialog(null)} />}
     </>
   );
 }
+
 export default function StudyPlan() {
   const state = useLearning();
   return (
     <div className="app-screen flex">
       <Sidebar activeItem="studyPlan" />
-      <main className="path-page">
-        <div>
-          {state.data ? (
-            <Builder {...state} />
-          ) : (
-            <>
-              <h1>الخطة الدراسية</h1>
-              {state.error || "نحمّل خطتك…"}
-            </>
-          )}
-        </div>
+      <main className="course-map" dir="rtl">
+        {state.data?.subjects ? (
+          <Builder key={state.user._id || state.user.id} {...state} />
+        ) : (
+          <div className="map-intro">
+            <h1>الخطة الدراسية</h1>
+            <p role="status">
+              {state.error || (state.data ? "حدّث خادم نبراس لعرض فهرس المواد." : "نحمّل خطتك…")}
+            </p>
+          </div>
+        )}
       </main>
     </div>
   );

@@ -1,0 +1,211 @@
+.np-focus {
+  --focus-ink: #133e34;
+  --focus-green: #00664e;
+  --focus-paper: #f1f7f4;
+  --focus-soft: #49685e;
+  --focus-line: #d2e4db;
+  color: var(--focus-ink);
+  font-size: 0.875rem;
+  text-align: start;
+  line-height: 1.65;
+}
+.np-focus :is(h3, h4, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+.np-focus h3 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.np-focus :is(h4, strong, b) {
+  font-weight: 700;
+}
+.np-focus :is(p, small) {
+  color: var(--focus-soft);
+  font-size: 0.79rem;
+  display: block;
+}
+.np-focus :is(button, select, input) {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--focus-line);
+  background: transparent;
+  border-radius: 11px;
+  min-height: 40px;
+  min-width: 0;
+  padding: 0.35rem 0.55rem;
+}
+.np-focus :is(button, select, summary) {
+  cursor: pointer;
+}
+.np-focus :is(select, input[type="number"]) {
+  width: 100%;
+  display: block;
+  margin-top: 4px;
+}
+.np-focus input[type="checkbox"] {
+  accent-color: var(--focus-green);
+  margin-inline-end: 0.5rem;
+  vertical-align: middle;
+  min-height: 20px;
+  width: 18px;
+}
+.np-focus button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  white-space: normal;
+  transition: background 0.15s ease;
+}
+.np-focus button:hover:enabled {
+  background: var(--focus-paper);
+}
+.np-focus button[aria-pressed="true"] {
+  background: var(--focus-paper);
+  color: var(--focus-green);
+  border-color: var(--focus-green);
+}
+.np-focus :disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.np-focus :focus-visible {
+  outline: 3px solid #d29221;
+  outline-offset: 2px;
+}
+.np-focus svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.np-focus :is(label, summary) {
+  font-size: 0.83rem;
+  display: block;
+  font-weight: 600;
+}
+.np-focus summary {
+  display: list-item;
+  color: var(--focus-green);
+  padding-block: 0.3rem;
+}
+.np-focus details > :not(summary) {
+  margin-top: 0.6rem;
+}
+.np-focus :is(.np-focus-clock, .np-focus-analytics) {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.np-focus-analytics {
+  padding-top: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--focus-line);
+}
+.np-focus-time,
+.np-focus-breakdown li,
+.np-focus-analytics form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.np-focus .np-focus-time strong {
+  font-size: clamp(1.9rem, 9vw, 2.6rem);
+  line-height: 1.2;
+  color: var(--focus-green);
+  font-variant-numeric: tabular-nums;
+}
+.np-focus-clock progress {
+  width: 100%;
+  accent-color: var(--focus-green);
+  height: 7px;
+}
+.np-focus-presets,
+.np-focus-controls,
+.np-focus-inputs,
+.np-focus-periods,
+.np-focus-week {
+  display: flex;
+  gap: 0.4rem;
+}
+.np-focus :is(.np-focus-presets, .np-focus-inputs, .np-focus-periods, .np-focus-week) > * {
+  min-width: 0;
+  flex: 1;
+}
+.np-focus-inputs {
+  align-items: flex-end;
+}
+.np-focus-presets button {
+  min-height: 35px;
+}
+.np-focus-controls {
+  flex-wrap: wrap;
+}
+.np-focus-controls button {
+  flex: 1 0 auto;
+}
+.np-focus .np-focus-controls button:first-child,
+.np-focus .np-focus-controls button:first-child:hover:enabled {
+  background: #00664e;
+  color: white;
+  border-color: transparent;
+  flex-grow: 2;
+}
+.np-focus .np-focus-periods button {
+  flex-direction: column;
+  gap: 0;
+  padding: 0.4rem 0.15rem;
+  font-size: 0.79rem;
+}
+.np-focus .np-focus-periods strong {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.np-focus-breakdown {
+  list-style: none;
+}
+.np-focus-breakdown li {
+  margin-block: 0.25rem;
+}
+.np-focus .np-focus-week {
+  gap: 1px;
+}
+.np-focus-week div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  font-size: 0.68rem;
+}
+.np-focus-week i {
+  width: min(20px, 70%);
+  background: #86b6a2;
+  border-radius: 4px;
+  margin-block: 0.3rem;
+}
+.np-focus-week [data-met="true"] i {
+  background: var(--focus-green);
+}
+.np-focus-analytics form {
+  align-items: flex-end;
+}
+.np-focus-analytics form label {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-focus button {
+    transition: none;
+  }
+}
+:is(.dark, [data-theme="dark"]) .np-focus {
+  --focus-ink: #f0faf5;
+  --focus-green: #81d7b3;
+  --focus-soft: #bfdbd0;
+  --focus-paper: #254b3d;
+  --focus-line: #467263;
+  color-scheme: dark;
+}

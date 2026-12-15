@@ -40,6 +40,15 @@ export default function Signup() {
   const [city, setCity] = useState("");
   const [credential, setCredential] = useState("");
   const [sent, setSent] = useState(false);
+  const [local, setLocal] = useState(false);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const controller = new AbortController();
+    apiRequest("/auth/signup-mode", { signal: controller.signal })
+      .then(result => setLocal(result.local === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [code, setCode] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -136,8 +145,9 @@ export default function Signup() {
         await apiRequest("/auth/verify", { method: "POST", body: JSON.stringify({ ...profile, code }) });
         navigate("/login", { replace: true });
       } else {
-        await signup(profile);
-        setSent(true);
+        const result = await signup(profile);
+        if (result.registered) navigate("/login", { replace: true });
+        else setSent(true);
       }
     } catch (requestError) {
       const fieldName =
@@ -444,7 +454,8 @@ export default function Signup() {
                   </label>
                 </div>
               </fieldset>
-              {sent && (
+                {local && !sent && !credential && <p className="text-sm text-ink-muted">نسخة محلية للتجربة · أنشئ حسابك دون رمز تحقق، ثم سجّل الدخول.</p>}
+                {sent && (
                 <div className="space-y-4">
                   <label>
                     أرسلنا رمزًا إلى {email} صالحًا لعشر دقائق
@@ -505,7 +516,7 @@ export default function Signup() {
                     ? "تأكيد وإنشاء حساب مجاني"
                     : credential
                       ? "إتمام التسجيل"
-                      : "أرسل رمز التحقق"}{" "}
+                      : local ? "إنشاء حساب مجاني" : "أرسل رمز التحقق"}{" "}
                 <ArrowRight size={18} className="rtl:-scale-x-100" />
               </Button>
             </form>
