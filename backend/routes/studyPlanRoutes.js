@@ -11,7 +11,7 @@ import { generateStudySchedule } from "../../shared/studySchedule.js";
 import LessonResult from "../models/LessonResult.js";
 import { masteryByLesson, masteryChanged } from "../../shared/lessonMastery.js";
 
-export const assessmentChanged = (plan, assessment) => Boolean(plan.generated && assessment?.completedAt !== null && assessment && (
+export const assessmentChanged = (plan, assessment) => Boolean(plan.generated && assessment?.completedAt && (
   plan.generated.assessment?.version !== assessment.version ||
   ["V", "A", "R", "K"].some((key) => (plan.generated.assessment?.scores?.[key] ?? 0) !== (assessment.scores?.[key] ?? 0))
 ));
@@ -23,13 +23,18 @@ const planDto = (document, assessment, byLesson) => {
   return { ...plan, generatedStale: Boolean(plan.generatedStale || assessmentChanged(plan, assessment) || resultsChanged(plan, byLesson)), resultsChanged: resultsChanged(plan, byLesson), parentWeeklyId: plan.parentWeeklyId ? String(plan.parentWeeklyId) : null, studyDays, ...(plan.type === "weekly" ? { availability: [], totalMinutes: null } : {}), examDate: plan.examDate ? new Date(plan.examDate).toISOString().slice(0, 10) : null };
 };
 
+// Keep the original draft contract for clients resuming an unfinished first attempt.
+function assessmentDto(document) {
+  const saved = document?.toObject?.() ?? document;
+  return saved?.draft && !saved.completedAt ? { ...saved, ...saved.draft, scores: null } : saved;
+}
+
 export function createStudyPlanRouter({ guard = protect, model = LearningAssessment, planModel = StudyPlan, resultModel = LessonResult } = {}) {
   const router = Router();
   router.use(guard);
   const assessmentFor = async (owner) => {
     const assessment = await model.findOne({ owner }).lean();
-    if (!assessment?.completedAt) throw new ApiError(409, "ASSESSMENT_REQUIRED", "أكمل استبيان التعلّم قبل توليد الخطة");
-    return assessment;
+    return assessment?.completedAt ? assessment : null;
   };
   const masteryFor = async (owner) => masteryByLesson(await resultModel.find({ owner }).lean());
   const normalize = (input) => { try { return normalizeStudyPlan(input); } catch (e) { throw new ApiError(400, "VALIDATION_ERROR", e.message); } };
@@ -76,14 +81,18 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
     res.json({ plan: planDto(updated) });
   }));
   router.get("/assessment", asyncHandler(async (req, res) => {
-    res.json({ assessment: await model.findOne({ owner: req.user._id }).lean() });
+    res.json({ assessment: assessmentDto(await model.findOne({ owner: req.user._id }).lean()) });
   }));
   router.put("/assessment", asyncHandler(async (req, res) => {
     const data = validateAssessment(req.body);
-    // Intermediate edits update answers and scores together without revoking completion.
-    if (!req.body.complete) delete data.completedAt;
-    const assessment = await model.findOneAndUpdate({ owner: req.user._id }, { $set: data }, { upsert: true, returnDocument: "after", runValidators: true });
-    res.json({ assessment });
+    const owner = req.user._id;
+    // A draft never publishes scores or replaces an already submitted result.
+    const values = data.completedAt ? { ...data, draft: null } : {
+      version: data.version, draft: { answers: data.answers, cursor: data.cursor },
+    };
+    const assessment = await model.findOneAndUpdate({ owner }, { $set: values },
+      { upsert: true, returnDocument: "after", runValidators: true });
+    res.json({ assessment: assessmentDto(assessment) });
   }));
   router.get("/plans", asyncHandler(async (req, res) => {
     const plans = await planModel.find({ owner: req.user._id, type: { $in: ["daily", "weekly"] } }).sort({ createdAt: -1 }).limit(50).lean();
@@ -104,8 +113,7 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
     const key = req.body.creationKey;
     if (key !== undefined && (typeof key !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(key))) throw new ApiError(400, "VALIDATION_ERROR", "مفتاح حفظ الاختيارات غير صالح");
     if (key) { const existing = await planModel.findOne({ owner: req.user._id, creationKey: key }).lean(); if (existing) return res.json({ plan: planDto(existing) }); }
-    const assessment = await model.findOne({ owner: req.user._id }).lean();
-    if (!assessment?.completedAt) throw new ApiError(409, "ASSESSMENT_REQUIRED", "أكمل استبيان التعلّم قبل إنشاء الخطة");
+    const assessment = await assessmentFor(req.user._id);
     let data;
     try { data = normalizeStudyPlan(req.body); }
     catch (error) { throw new ApiError(400, "VALIDATION_ERROR", error.message); }
@@ -117,7 +125,7 @@ export function createStudyPlanRouter({ guard = protect, model = LearningAssessm
       if (data.goal !== parent.goal || data.examDate !== planDto(parent).examDate) throw new ApiError(400, "VALIDATION_ERROR", "هدف اليومية وموعد امتحانها لازم يطابقوا الأسبوعية");
     }
     let plan;
-    try { plan = await planModel.create({ ...data, ...(key ? { creationKey: key } : {}), title: `${data.type === "daily" ? "خطة يومية" : "خطة أسبوعية"} · ${data.periodStart}`, status: "preferences_saved", owner: req.user._id, assessment: { version: assessment.version, scores: assessment.scores } }); }
+    try { plan = await planModel.create({ ...data, ...(key ? { creationKey: key } : {}), title: `${data.type === "daily" ? "خطة يومية" : "خطة أسبوعية"} · ${data.periodStart}`, status: "preferences_saved", owner: req.user._id, assessment: assessment ? { version: assessment.version, scores: assessment.scores } : null }); }
     catch (e) { if (e.code !== 11000 || !key) throw e; plan = await planModel.findOne({ owner: req.user._id, creationKey: key }).lean(); if (!plan) throw e; }
     res.status(201).json({ plan: planDto(plan) });
   }));

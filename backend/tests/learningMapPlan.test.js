@@ -5,8 +5,9 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { connectTestDatabase, disconnectTestDatabase } from "./helpers/testDatabase.js";
 import { errorHandler } from "../middleware/errorMiddleware.js";
+import LearningAssessment from "../models/LearningAssessment.js";
 import learningRoutes from "../routes/learningRoutes.js";
-import { buildPlan, curriculum, placementQuestions } from "../services/learningMapPlan.js";
+import { activityDistribution, buildPlan, curriculum, placementQuestions } from "../services/learningMapPlan.js";
 import { rateOfChangeQuiz } from "../../src/data/quizzes/rateOfChange.js";
 import { coverageFor } from "../../shared/learningMap.js";
 
@@ -24,6 +25,26 @@ const math = {
 };
 const planFor = (request, previous, extra = {}) =>
   buildPlan({ stream, subjects, request, previous, now, ...extra });
+test("only submitted preferences personalize new subjects or an explicitly updated plan", () => {
+  const draft = { version: "v1", scores: { V: 16, A: 0, R: 0, K: 0 }, completedAt: null };
+  const assessment = { ...draft, completedAt: now };
+  const balanced = planFor(math);
+  assert.equal(balanced.activityProfiles.math, null);
+  assert.deepEqual(planFor(math, null, { assessment: draft }).sessions, balanced.sessions);
+  const personal = planFor(math, null, { assessment });
+  const existing = planFor(math, balanced, { assessment });
+  assert.deepEqual(existing.sessions, balanced.sessions);
+  const updated = activityDistribution(balanced, balanced, assessment, true);
+  assert.deepEqual(updated.sessions, personal.sessions);
+  assert.notDeepEqual(updated.sessions[0].activities, balanced.sessions[0].activities);
+  for (const [i, { activities, ...session }] of updated.sessions.entries()) {
+    const { activities: old, ...original } = balanced.sessions[i];
+    assert.deepEqual(session, original);
+    const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    assert.equal(activities.reduce((n, a) => n + a.minutes, 0), minutes(session.end) - minutes(session.start));
+  }
+});
+
 const questions = placementQuestions(subjects, math.subjectId, math.lessonId);
 const answers = Object.fromEntries(
   questions.map((q) => [
@@ -136,6 +157,9 @@ test(
       .expect(200);
     assert.equal(plan.owner, String(first));
     assert.equal(plan.revision, 1);
+    await api.put("/preferences").send({ expectedRevision: 1 }).expect(409);
+    const scores = { V: 16, A: 0, R: 0, K: 0 };
+    await LearningAssessment.create({ owner: first, scores, version: "v1", completedAt: now });
     assert.equal(
       (
         await api
@@ -151,6 +175,13 @@ test(
     await api.put("/log").send({ lessonId: "math-u1-l2" }).expect(400);
     await api.put("/log").send({ lessonId: "physics-u1-l1" }).expect(200);
     const { body } = await api.get("/").expect(200);
+    assert.equal(body.plan.activityProfiles.math, null);
+    assert.deepEqual(body.plan.activityProfiles.physics.scores, scores);
+    await api.put("/preferences").send({ expectedRevision: 1 }).expect(409);
+    const refreshed = await api.put("/preferences").send({ expectedRevision: body.plan.revision, scores: { K: 50 } }).expect(200);
+    assert.deepEqual(refreshed.body.plan.activityProfiles.math.scores, scores);
+    for (const field of ["reportedDone", "mastery", "placements", "configurations", "starts", "hour", "budgets"])
+      assert.deepEqual(refreshed.body.plan[field], body.plan[field]);
     assert.deepEqual(body.plan.reportedDone, ["physics-u1-l1"]);
     assert.ok(!body.plan.sessions.some((s) => s.id === "physics-u1-l1"));
     assert.deepEqual(body.done, []);

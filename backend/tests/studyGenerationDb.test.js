@@ -18,6 +18,14 @@ test("database generation, snapshots, old plans, replacement, retries, editing a
     await LearningAssessment.create({ owner: owner._id, version: "test-vark", completedAt: new Date(), scores: { V: 1, A: 2, R: 3, K: 9 } });
     const app = createApp(), token = await signToken(owner._id), otherToken = await signToken(other._id);
     const asOwner = (req) => req.auth(token, { type: "bearer" });
+    const withoutResult = await request(app).post("/api/study-plan/plans").auth(otherToken, { type: "bearer" }).send(daily);
+    assert.equal(withoutResult.status, 201);
+    const balanced = await request(app).post("/api/study-plan/plans/" + withoutResult.body.plan._id + "/generate").auth(otherToken, { type: "bearer" }).send({});
+    assert.equal(balanced.status, 200);
+    assert.equal(balanced.body.plan.generated.assessment.version, null);
+    assert.equal(balanced.body.plan.generated.assessment.scores, undefined);
+    assert.ok(balanced.body.plan.generated.sessions.length);
+    assert.equal(await LearningAssessment.countDocuments({ owner: other._id }), 0);
     const key = randomUUID();
     const create = () => asOwner(request(app).post("/api/study-plan/plans")).send({ ...daily, creationKey: key });
     const created = await create(); assert.equal(created.status, 201);

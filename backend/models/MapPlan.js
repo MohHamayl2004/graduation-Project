@@ -16,6 +16,7 @@ const MapPlan = mongoose.model(
       budgets: [Number],
       hour: String,
       sessions: [Object],
+      activityProfiles: Object,
       stream: String,
     },
     { timestamps: true, minimize: false },

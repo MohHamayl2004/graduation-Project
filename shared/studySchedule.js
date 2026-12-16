@@ -24,7 +24,7 @@ export function varkProfile(input = {}) {
   const max = Math.max(...Object.values(scores));
   const preferred = Object.keys(modes).filter((key) => scores[key] === max);
   const weights = scheduleRules.activityIds.map((_, i) => Object.keys(modes).reduce((total, key) => total + shares[key] * scheduleRules.weights[key][i], 0));
-  return { scores, shares, preferred, weights, explanation: sum ? `وزّعنا الأنشطة باستخدام جميع درجاتك، مع إبراز تفضيلاتك: ${preferred.map((key) => modes[key]).join("، ")}. هذه تفضيلات قابلة للتغيير وليست حكمًا على قدراتك.` : "درجاتك صفرية؛ استخدمنا توزيعًا متوازنًا يجمع جميع التفضيلات." };
+  return { scores, shares, preferred, weights, explanation: sum ? `وزّعنا الأنشطة باستخدام جميع درجاتك، مع إبراز تفضيلاتك: ${preferred.map((key) => modes[key]).join("، ")}. هذه تفضيلات قابلة للتغيير وليست حكمًا على قدراتك.` : "وزّعنا وقت الدراسة بشكل متوازن بين الشرح والأمثلة والتطبيق والمراجعة." };
 }
 function allocate(total, weights) {
   const sum = weights.reduce((a, b) => a + b, 0);
@@ -34,7 +34,9 @@ function allocate(total, weights) {
   return result;
 }
 export function lessonActivities(lesson, profile) {
-  const duration = scheduleRules.baseLessonMinutes + lesson.difficulty * scheduleRules.minutesPerDifficulty;
+  return distributeActivities(scheduleRules.baseLessonMinutes + lesson.difficulty * scheduleRules.minutesPerDifficulty, profile);
+}
+export function distributeActivities(duration, profile) {
   const minutes = allocate(duration, profile.weights);
   return scheduleRules.activityIds.map((id, i) => ({ id, title: activityLabels[id], minutes: minutes[i], guidance: profile.preferred.map((key) => guidance[key][i]).join(" "), highlighted: profile.weights[i] >= 25 }));
 }
@@ -43,6 +45,7 @@ const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}
 // questions; a weak lesson gets more practice, a mastered one a quick review.
 export function generateStudySchedule(input, assessment, now = new Date(), masteryByLesson = {}) {
   const preferences = normalizeStudyPlan(input);
+  if (assessment?.completedAt === null) assessment = null;
   const profile = varkProfile(assessment?.scores);
   // Canonical catalog order preserves prerequisites even if the student clicked in reverse order.
   const lessons = studyLessons.filter((l) => preferences.lessonIds.includes(l.lessonId)).map((lesson) => {
@@ -51,8 +54,14 @@ export function generateStudySchedule(input, assessment, now = new Date(), maste
     return { ...lesson, activities, minutes: activities.reduce((n, a) => n + a.minutes, 0),
       ...(mastery?.answered ? { mastery: { level: mastery.level, answered: mastery.answered, correct: mastery.correct, weakSkills: mastery.weakSkills } } : {}) };
   });
+  return schedulePrepared(preferences, lessons, assessment, now, masteryByLesson);
+}
+
+// Both catalog editions share the same break, split and activity accounting.
+export function schedulePrepared(preferences, lessons, assessment, now = new Date(), masteryByLesson = {}) {
+  const profile = varkProfile(assessment?.scores);
   const requiredStudyMinutes = lessons.reduce((n, l) => n + l.minutes, 0);
-  const base = { version: scheduleRules.version, generatedAt: new Date(now).toISOString(), assessment: { version: assessment?.version || null, ...profile }, mastery: { version: masteryRules.version, snapshot: masterySnapshot(masteryByLesson, preferences.lessonIds) }, rules: structuredClone(scheduleRules), requiredStudyMinutes, lessons, sessions: [], breaks: [], days: [], remaining: [] };
+  const base = { version: scheduleRules.version, generatedAt: new Date(now).toISOString(), assessment: assessment ? { version: assessment.version, ...profile } : { version: null, explanation: profile.explanation }, mastery: { version: masteryRules.version, snapshot: masterySnapshot(masteryByLesson, preferences.lessonIds) }, rules: structuredClone(scheduleRules), requiredStudyMinutes, lessons, sessions: [], breaks: [], days: [], remaining: [] };
   if (preferences.type === "weekly") {
     let cursor = 0, remainingLoad = requiredStudyMinutes;
     base.days = preferences.studyDays.map((date, dayIndex, days) => {
