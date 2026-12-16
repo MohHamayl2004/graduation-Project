@@ -6,7 +6,7 @@ import MathText from "../AITutor/components/MathText";
 import SubjectArt from "./SubjectArt";
 import { colors, nameOf, progress, bookUrl } from "./course";
 
-function Schedule({ settings, set }) {
+export function Schedule({ settings, set }) {
   const change = (patch) => set({ ...settings, ...patch });
   return (
     <div className="course-time">
@@ -131,7 +131,7 @@ export default function CourseDialog({ subject, initial, data, save, placement, 
   const [mode, setMode] = useState(config?.mode || "zero");
   const [lessonId, setLesson] = useState(config?.lessonId || subject?.lessons[0].id);
   const [topicId, setTopic] = useState(config?.topicId || "");
-  const [settings, setSettings] = useState(() => ({
+  const [settings] = useState(() => ({
     budgets: plan?.budgets || [60, 0, 60, 0, 60, 0, 0],
     hour: plan?.hour || "16:00",
     targetGrade: plan?.targetGrade ?? null,
@@ -250,7 +250,7 @@ export default function CourseDialog({ subject, initial, data, save, placement, 
   const first = subject?.lessons.find((l) => l.id === active?.lessonId);
   const selectedTopic = first?.topics?.find((t) => t.id === active.topicId);
   const nextPath = (next?.id === first?.id && selectedTopic?.path) || next?.path;
-  const weekly = settings.budgets.reduce((sum, n) => sum + n, 0);
+
   return (
     <dialog
       className="course-dialog"
@@ -314,8 +314,6 @@ export default function CourseDialog({ subject, initial, data, save, placement, 
               <Feedback subject={subject} result={active?.placement} />
               <p>لديك {saved.sessions.length} جلسات لكل المواد في جدولك.</p>
             </div>
-          ) : page === "schedule" ? (
-            <Schedule settings={settings} set={setSettings} />
           ) : page === "view" ? (
             <>
               <h2>{next ? "درسُك التالي" : "أتممت الدروس المخططة"}</h2>
@@ -468,13 +466,7 @@ export default function CourseDialog({ subject, initial, data, save, placement, 
                   )}
                 </>
               )}
-              <details className="course-outline">
-                <summary>
-                  <CalendarDays size={18} /> وقتك لكل المواد · {weekly} دقيقة أسبوعيًا{" "}
-                  <ChevronDown size={16} />
-                </summary>
-                <Schedule settings={settings} set={setSettings} />
-              </details>
+
               <p>
                 {subject.contentCount
                   ? "دروس تفاعلية متاحة في نبراس: " + subject.contentCount + "، وبقية الدروس من كتابك."

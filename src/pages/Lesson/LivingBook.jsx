@@ -2,7 +2,8 @@ import FinishLesson from "./FinishLesson";
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as StPageFlip from 'page-flip';
-import { Link, useNavigate } from 'react-router-dom';
+import BookNavigation from './BookNavigation';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import '../../i18n';
 import Sidebar from '../../components/layout/Sidebar';
@@ -108,6 +109,7 @@ export function BookStage({ book, start, onRead, onAttempt, completed, onAsk, fo
     flip.loadFromHTML([...nodes].reverse());
     sync(false); initialized = true;
     const resize = new ResizeObserver(() => {
+      if (!initialized || !mount.current) return;
       const next = fitBookStage(mount.current.clientWidth, mount.current.clientHeight);
       if (Math.abs(next.width - size.width) < 0.1 && Math.abs(next.height - size.height) < 0.1 && next.portrait === size.portrait) return;
       const anchor = reading;
@@ -249,10 +251,10 @@ export default function LivingBook({ book }) {
     alive.current = true;
     const controller = new AbortController();
     getBookProgress(auth.token, book.id, controller.signal).then(({ progress }) => {
-      if (!alive.current) return;
+      if (!alive.current || controller.signal.aborted) return;
       setStart(restoredLeaf(progress)); lastLeaf.current = progress?.bookLeaf;
       setCompleted(Boolean(progress?.completedActivities?.includes('example-1-rate'))); setStatus('ready');
-    }).catch(error => { if (alive.current && error.name !== 'AbortError') setStatus('error'); }).finally(() => { if (alive.current) setLoaded(true); });
+    }).catch(error => { if (alive.current && error.name !== 'AbortError') setStatus('error'); }).finally(() => { if (alive.current && !controller.signal.aborted) setLoaded(true); });
     return () => { alive.current = false; controller.abort(); };
   }, [auth.token, book.id]);
 
@@ -270,16 +272,8 @@ export default function LivingBook({ book }) {
       <Sidebar activeItem="lectures" />
       <div className="living-workspace">
         <header className="living-header">
-          <div className="living-header-main">
-            <Link to="/lectures?subject=math" aria-label="العودة إلى مكتبة الرياضيات">
-              <ArrowRight size={18} />
-              <span>مكتبة الرياضيات</span>
-            </Link>
-            <div>
-              <span className="living-wordmark">نِبراس</span>
-              <h1>متوسط التغير <small>١–١</small></h1>
-            </div>
-          </div>
+          <BookNavigation code={book.id} />
+          <h1 className="sr-only">{book.title}</h1>
           <div className="living-header-tools">
             <div className="living-scale-controls" role="group" aria-label="حجم خط القراءة">
               <button

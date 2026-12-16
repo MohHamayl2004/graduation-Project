@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { PathLink, lessonUrl, subjectUrl } from "./PathLinks";
 import {
   ArrowLeft,
   BookOpen,
@@ -23,8 +24,7 @@ const states = {
   revision: ["يحتاج إلى مراجعة", RotateCcw],
 };
 export const isDone = (l) => l?.state === "completed" || l?.state === "mastered";
-export const subjectUrl = (id) => "/lectures?subject=" + encodeURIComponent(id);
-export const lessonUrl = (id) => "/lectures?lesson=" + encodeURIComponent(id);
+export { lessonUrl, subjectUrl };
 export const findLesson = (subject, id) => subject?.units.flatMap((u) => u.lessons).find((l) => l.id === id);
 
 function overview(subject, nextId) {
@@ -105,7 +105,7 @@ function Nodes({ unit, current }) {
         const x = offsets[i % 4],
           next = offsets[(i + 1) % 4];
         const locked = lesson.state === "locked";
-        const label = lesson.reported ? "قراءة حسب إفادتك" : title;
+        const label = lesson.reported ? "مكتمل · قراءة حسب إفادتك" : title;
         const content = (
           <>
             <span className="lp-node">
@@ -139,14 +139,14 @@ function Nodes({ unit, current }) {
                 {content}
               </button>
             ) : (
-              <Link
+              <PathLink
                 className="lp-stop"
                 to={lessonUrl(lesson.id)}
                 aria-current={current?.id === lesson.id ? "step" : undefined}
                 data-testid={"path-lesson-" + lesson.id}
               >
                 {content}
-              </Link>
+              </PathLink>
             )}
           </li>
         );
@@ -154,18 +154,43 @@ function Nodes({ unit, current }) {
     </ol>
   );
 }
-export function Trail({ subject, nextId }) {
+export function Trail({ subject, nextId, owner }) {
   const summary = overview(subject, nextId);
-  const [open, setOpen] = useState(summary.unit?.id);
+  const location = useLocation();
+  const key = "nipras.trail:" + owner + ":" + subject.id;
+  const root = useRef(null);
+  const [saved] = useState(() => {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key));
+      if (value?.entry === location.key) return value;
+    } catch { /* Storage is optional. */ }
+    return null;
+  });
+  const focus = new URLSearchParams(location.search).get("focus");
+  const unit = subject.units.find(u => u.lessons.some(l => l.id === focus));
+  const [open, setOpen] = useState(saved ? saved.unit : (unit || summary.unit)?.id);
+  useLayoutEffect(() => {
+    const node = root.current;
+    node.closest(".lp-main").scrollTop = saved?.top || 0;
+    if (!saved && focus) {
+      const link = [...node.querySelectorAll("[data-testid]")].find(el => el.dataset.testid === "path-lesson-" + focus);
+      link?.scrollIntoView({ block: "nearest" });
+    }
+  }, [saved, focus]);
+  function remember(event) {
+    if (!event.target.closest("a")) return;
+    const top = root.current.closest(".lp-main").scrollTop;
+    try { sessionStorage.setItem(key, JSON.stringify({ entry: location.key, unit: open, top })); } catch {}
+  }
   return (
-    <div className="lp-layout" style={colors(subject.id)}>
+    <div ref={root} onClickCapture={remember} className="lp-layout" style={colors(subject.id)}>
       <aside className="lp-summary">
         <SubjectSummary {...{ subject, summary }} expanded />
         {summary.current && (
-          <Link className="lp-btn" to={lessonUrl(summary.current.id)}>
+          <PathLink className="lp-btn" to={lessonUrl(summary.current.id)}>
             {summary.remaining ? "متابعة التعلّم" : "مراجعة الدروس"}
             <ArrowLeft size={17} />
-          </Link>
+          </PathLink>
         )}
         <p>أتمّ أنشطة الدرس المطلوب لفتح الدرس التالي. تبقى الدروس السابقة متاحة للمراجعة.</p>
         <Link to="/study-plan">تعديل نقطة البداية</Link>

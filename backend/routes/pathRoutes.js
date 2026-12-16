@@ -1,3 +1,5 @@
+import { FocusPlan, scope } from "../services/focusedStudy.js";
+import { indexedPhysics } from "../../shared/focusedPlan.js";
 import { Router } from "express";
 import asyncHandler from "../middleware/asyncHandler.js";
 import { ApiError } from "../errors/ApiError.js";
@@ -6,14 +8,22 @@ import { getActivity } from "../services/studyActivity.js";
 import { LearningPath, applyStep, pathView, pathKey, curriculum } from "../services/learningPath.js";
 const router = Router();
 const rules = JSON.parse(process.env.LEARNING_PATH_RULES || "{}");
-async function context(user, key) {
-  const [plan, record, activity] = await Promise.all([
+export async function context(user, key = pathKey(user)) {
+  const [plan, record, activity, assigned] = await Promise.all([
     MapPlan.findOne({ owner: user._id, stream: user.stream }).lean(),
     LearningPath.findOne(key),
     getActivity(user),
+    FocusPlan.distinct("form.lessonIds",scope(user)),
   ]);
+  const subjects = curriculum(user.stream);
+  const physics = subjects.find(s => s.id === "physics");
+  if (physics && assigned.some(id => id.startsWith("physics-index-"))) {
+    const units = indexedPhysics.map(u=>({...u, lessons:u.lessons.filter(l=>assigned.includes(l.id))})).filter(u=>u.lessons.length);
+    physics.units.push(...units);
+    physics.lessons.push(...units.flatMap(u=>u.lessons));
+  }
   return {
-    subjects: curriculum(user.stream),
+    subjects, assigned,
     plan,
     record: record || new LearningPath(key),
     activity,

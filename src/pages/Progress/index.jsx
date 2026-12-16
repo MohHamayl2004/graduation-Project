@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import SelectedReport from "./SelectedReport";
 import Sidebar from "../../components/layout/Sidebar";
 import { accuracy, useLearning } from "../../hooks/useLearning";
 import { subjectsFor, nextSession } from "../../../shared/learningMap";
@@ -25,6 +26,7 @@ export function Report({ data, user }) {
   return (
     <div className="grid gap-5">
       <h1>متابعة التقدّم</h1>
+      {user.stream==="scientific" && <SelectedReport/>}
       {data.activity && data.rewards && (
         <section className="path-card study-records" data-testid="study-records">
           <h2>حصيلة الدراسة</h2>

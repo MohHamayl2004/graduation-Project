@@ -1,0 +1,23 @@
+.rate-columns {display:grid; grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.rate-columns > * {min-width:0}
+.rate-columns :is(textarea,select) {border:1px solid #abcbbe;padding:9px;border-radius:12px;min-height:44px;font-size:16px;background:white;max-width:100%}
+.rate-columns textarea {width:100%}
+.rate-tutor,.rate-result {border:1px solid #cbe1d7;border-radius:18px;background:#f0f8f4;padding:14px;line-height:1.8}
+.rate-tutor summary {cursor:pointer;min-height:44px;font-weight:800;color:#075d47}
+.rate-feed {max-height:36dvh;overflow:auto;overflow-wrap:anywhere}
+.rate-feed > div {background:white;padding:10px;border-radius:10px;margin:8px 0;white-space:pre-wrap}
+.rate-feed .rate-mine {background:#075d47;color:white}
+.rate-columns p {margin-block:10px;line-height:1.95}
+.rate-columns h2 {font-size:1.3rem;font-weight:800;margin-bottom:12px}
+.rate-columns h3 {font-size:1.06rem;font-weight:750;line-height:2;margin-block:10px}
+.rate-study fieldset {min-width:0}
+.rate-study fieldset label {min-height:50px;display:flex;align-items:center;gap:12px;border-radius:12px;border:1px solid #d3e7dd;margin:8px 0;padding:12px;cursor:pointer}
+.rate-study fieldset label:has(:checked){background:#e4f6eb;border-color:#096649}
+.rate-study input {width:18px;height:18px;accent-color:#08694e}
+.rate-nav {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rate-nav button,.rate-study a {display:inline-flex;align-items:center;min-height:44px;padding:4px 10px;text-decoration:underline;color:#05604b}
+.rate-columns button:disabled {opacity:.55}
+.rate-columns .tutor-rendered-math {display:inline-block;direction:ltr;unicode-bidi:isolate;max-width:100%;overflow-x:auto;vertical-align:middle}
+.rate-columns .tutor-display-math {display:block}
+.rate-columns .katex {font-size:1.09em}
+@media(min-width:1180px){.rate-columns:has(.rate-tutor[open]) {grid-template-columns:minmax(0,1fr) minmax(235px,30%)}}

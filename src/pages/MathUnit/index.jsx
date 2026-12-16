@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BookNavigation from "../Lesson/BookNavigation";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import MathText from "../AITutor/components/MathText";
@@ -456,7 +457,7 @@ export default function MathUnit() {
   return (
     <div className="math-unit-screen" dir="rtl">
       <header className="unit-top">
-        <Link to="/lectures?subject=math">الرياضيات</Link>
+        {lesson && lesson.code === code ? <BookNavigation code={code} /> : <Link to="/lectures?subject=math">العودة إلى مسار الرياضيات</Link>}
         <Link to="/math-unit" className="unit-brand">
           نِبراس · الوحدة الأولى
         </Link>

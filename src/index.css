@@ -225,3 +225,17 @@ button {
 @media(max-width:639px){.app-screen main>div>h1{font-size:clamp(1.8rem,8vw,2.7rem)}.chat-header>div:last-child{min-width:0;max-width:100%}}
 [data-expanded-player]{max-height:none;top:var(--viewport-top,0px);height:var(--app-height,100dvh);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @layer base { @media(max-width:1023px),(pointer:coarse){a[href]{display:inline-flex;align-items:center}} }
+
+/* Reserve space for the mobile drawer trigger and study controls. */
+@media(max-width:1023px) {
+  .app-screen:has(> .course-map, > .lp-main, > .path-page) {
+    padding-block:64px calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-screen:has(> .course-map) .course-map {padding-top:16px}
+  body:has(.course-map,.lp-main,.path-page) .study-float {bottom:calc(6px + env(safe-area-inset-bottom, 0px))}
+  body:has(.course-map,.lp-main,.path-page) .nipras-companion-restore {
+    left:auto;right:16px;bottom:calc(9px + env(safe-area-inset-bottom, 0px))
+  }
+  body:has([data-dialog-layer]) :is(.study-float,.nipras-companion-restore) {visibility:hidden}
+}
+.time-wheel-dialog {max-height:94dvh; overflow:auto; overscroll-behavior:contain}
