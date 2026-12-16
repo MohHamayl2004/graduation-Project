@@ -59,7 +59,10 @@ test('real database: verified signup, saved student profile, discount coupon and
       await request(app).post('/api/auth/verify').send({...student,code:"000000"}).expect(400);
       const payload={...student,code,schoolCode:" partner-20 ",discountPercent:99,subscriptionTier:"yearly"};
       const verified=await request(app).post('/api/auth/verify').send(payload).expect(201);
-      assert.equal(verified.body.token,undefined);
+      assert.ok(verified.body.verified && verified.body.token && verified.body.currentWorkspace);
+      assert.equal(verified.body.user.email,student.email);
+      assert.equal(verified.body.user.passwordHash,undefined);
+      await request(app).get('/api/auth/me').auth(verified.body.token,{type:'bearer'}).expect(200);
       await request(app).post('/api/auth/verify').send(payload).expect(400);
       const response=await request(app).post('/api/auth/login').send(student);
       assert.equal(response.body.user.subscription.tier,"free");

@@ -452,7 +452,16 @@ test("one click opens the account menu from the collapsed desktop sidebar", asyn
   await journey("account-menu", { session: "student", viewport: { width: 1440, height: 1000 } }, async (page) => {
     await page.goto(origin + "/dashboard");
     await page.locator('#app-sidebar[data-collapsed="true"]').waitFor({ timeout: 8000 });
+    const logout = page.locator("#app-sidebar nav").getByRole("button", { name: "تسجيل الخروج" });
+    assert.equal(await logout.count(), 0);
+    await page.locator("#app-sidebar").hover();
+    page.once("dialog", dialog => dialog.dismiss());
+    await logout.click();
+    assert.ok(await page.evaluate(() => sessionStorage.getItem("nipras.token")));
+    await page.mouse.move(600, 400);
+    await page.locator('#app-sidebar[data-collapsed="true"]').waitFor();
     await page.getByRole("button", { name: "قائمة الحساب" }).click();
+    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("menuitem", { name: "تسجيل الخروج" }).click({ timeout: 5000 });
     await page.waitForURL((url) => ["/", "/login"].includes(url.pathname), { timeout: 5000 });
     assert.equal(await page.evaluate(() => sessionStorage.getItem("nipras.token")), null);

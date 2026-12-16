@@ -257,6 +257,7 @@ for (const [index, account] of accounts.entries()) {
         await delay(500);
         await accountMenu.press("ArrowUp");
         await expect(page.getByRole("menuitem", { name: "تسجيل الخروج" })).toBeFocused();
+        page.once("dialog", dialog => dialog.accept());
         await page.keyboard.press("Enter");
         await expect.poll(() => page.evaluate(() => sessionStorage.getItem("nipras.token"))).toBeNull();
       });

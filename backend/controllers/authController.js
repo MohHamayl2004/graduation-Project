@@ -29,8 +29,8 @@ export const signup = asyncHandler(async (req, res) => {
   const { email } = input;
   if (await User.exists({ email })) throw conflict();
   if (localSignup(req)) {
-    await registerStudent({ ...input, email: localAddress(email) }, { localSignupEmail: email });
-    return res.status(201).json({ registered: true, local: true });
+    const user = await registerStudent({ ...input, email: localAddress(email) }, { localSignupEmail: email });
+    return res.status(201).json({ registered: true, local: true, ...await responseFor(user) });
   }
   await sendCode(email);
   res.status(202).json({ expiresIn: 600 });
@@ -38,8 +38,8 @@ export const signup = asyncHandler(async (req, res) => {
 export const verify = asyncHandler(async (req, res) => {
   const input = student(req.body);
   await consumeCode(input.email, req.body.code);
-  await registerStudent(input);
-  res.status(201).json({ verified: true });
+  const user = await registerStudent(input);
+  res.status(201).json({ verified: true, ...await responseFor(user) });
 });
 export const google = asyncHandler(async (req, res) => {
   const identity = await googleIdentity(req.body.credential);

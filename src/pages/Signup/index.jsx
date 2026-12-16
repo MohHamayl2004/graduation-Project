@@ -22,10 +22,7 @@ const STRENGTH_TONE = {
 export default function Signup() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { auth, signIn, signOut } = useAuth();
-  useEffect(() => {
-    if (auth.token) signOut();
-  }, [auth.token]);
+  const { signIn } = useAuth();
   const { t } = useTranslation(["auth", "common"]);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -117,6 +114,11 @@ export default function Signup() {
     return "strong";
   }, [password]);
 
+  const startSession = (result) => {
+    signIn(result);
+    navigate("/dashboard", { replace: true });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -139,14 +141,13 @@ export default function Signup() {
           method: "POST",
           body: JSON.stringify({ profile, credential }),
         });
-        signIn(result);
-        navigate("/dashboard", { replace: true });
+        startSession(result);
       } else if (sent) {
-        await apiRequest("/auth/verify", { method: "POST", body: JSON.stringify({ ...profile, code }) });
-        navigate("/login", { replace: true });
+        const result = await apiRequest("/auth/verify", { method: "POST", body: JSON.stringify({ ...profile, code }) });
+        startSession(result);
       } else {
         const result = await signup(profile);
-        if (result.registered) navigate("/login", { replace: true });
+        if (result.registered) startSession(result);
         else setSent(true);
       }
     } catch (requestError) {
@@ -454,7 +455,7 @@ export default function Signup() {
                   </label>
                 </div>
               </fieldset>
-                {local && !sent && !credential && <p className="text-sm text-ink-muted">نسخة محلية للتجربة · أنشئ حسابك دون رمز تحقق، ثم سجّل الدخول.</p>}
+                {local && !sent && !credential && <p className="text-sm text-ink-muted">نسخة محلية للتجربة · ستدخل تلقائيًا بعد إنشاء حسابك دون رمز تحقق.</p>}
                 {sent && (
                 <div className="space-y-4">
                   <label>
@@ -477,7 +478,8 @@ export default function Signup() {
                       setError("");
                       setNotice("");
                       try {
-                        await signup(values);
+                        const result = await signup(values);
+                        if (result.registered) return startSession(result);
                         setCode("");
                         setNotice("أرسلنا رمزًا جديدًا");
                       } catch (e) {
