@@ -113,7 +113,7 @@ function Progression({ auth }) {
         );
       }
       if (body.kind !== "video" || after?.video?.completed !== lesson.video?.completed) {
-        window.dispatchEvent(new Event("nipras:learning"));
+        window.dispatchEvent(new Event("nipras:plan-change"));window.dispatchEvent(new Event("nipras:learning"));
       }
       return result;
     });

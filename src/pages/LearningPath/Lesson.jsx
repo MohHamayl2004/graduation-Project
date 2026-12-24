@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import {PlanStrip} from "../StudyPlan/PlanStrip";
+import {useDraft} from "./useDraft";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -24,8 +26,9 @@ function Resources({ subject, lesson }) {
   const question = "اشرح لي درس " + lesson.label + " في مادة " + nameOf(subject) + " مع مثال من المنهاج.";
   return (
     <div className="lp-resources">
+      {!lesson.path&&<small>لم تُربط صفحات الكتاب بهذا الدرس بعد.</small>}
       {lesson.path && (
-        <PathLink to={lesson.path}>
+        <PathLink to={lesson.path+(window.location.search.includes("plan=")?window.location.search:"")}>
           <BookOpen size={18} />
           {lesson.path.startsWith("/lesson/") ? "الكتاب التفاعلي" : "الدرس التفاعلي"}
         </PathLink>
@@ -67,8 +70,8 @@ function Recall({ pulse }) {
 
 function Assessment({ kind, lesson, pulse, onSave, busy }) {
   const questions = kind === "quiz" ? lesson.questions : lesson.practiceQuestions;
-  const [answers, setAnswers] = useState({});
-  const attempt = useRef(null);
+  const [answers,setAnswers,clearDraft,attempt] = useDraft(lesson.id+kind,{});
+
   const count = Object.keys(answers).length;
   return (
     <form
@@ -78,7 +81,7 @@ function Assessment({ kind, lesson, pulse, onSave, busy }) {
         if (!busy && count === questions.length) {
           if (event.nativeEvent.isTrusted) pulse(kind);
           attempt.current ??= crypto.randomUUID();
-          onSave({ kind, answers, attemptId: attempt.current });
+          onSave({ kind, answers, attemptId: attempt.current }).then(ok=>{if(ok)clearDraft()});
         }
       }}
     >
@@ -103,7 +106,6 @@ function Assessment({ kind, lesson, pulse, onSave, busy }) {
                   required
                   checked={answers[q.id] === j}
                   onChange={(event) => {
-                    attempt.current = null;
                     setAnswers((prev) => ({ ...prev, [q.id]: j }));
                     if (event.nativeEvent.isTrusted) pulse(kind);
                   }}
@@ -153,6 +155,8 @@ function Feedback({ kind, feedback, lesson, retry }) {
 }
 
 export default function Lesson({ lesson, subject, unit, save, request, celebration }) {
+
+  const [reviewPlan,setReviewPlan]=useState(null);
   const [phase, change] = useState("intro");
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -162,11 +166,18 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
     stage = useRef(null);
   const session = useRef(null);
   const isQuiz = lesson.questions?.length > 0;
-  const rate = lesson.id === "math-u1-l1";
+  const [exam,setExam]=useState();
+  const actions=[
+    ["intro","شاهد الشرح",CirclePlay,!lesson.video&&"لم يُضف فيديو شرح لهذا الدرس بعد."],
+    ["practice","تدرّب",PencilLine,!lesson.practiceQuestions?.length&&"لم تُضف تدريبات لهذا الدرس بعد."],
+    ["quiz","اختبار الدرس",ListChecks,!isQuiz&&"اختبار هذا الدرس غير متاح حاليًا."],
+    ["exam","أسئلة وزارية",ListChecks,!lesson.resources?.exams&&"لم تُضف أسئلة وزارية لهذا الدرس بعد."],
+    ["summary","تلخيص الدرس للمراجعة",BookOpen,!lesson.resources?.summary&&"ملخص هذا الدرس غير متاح حاليًا."]
+  ];
+  const missing=actions.find(([k])=>k===phase)?.[3];
   const ready = lesson.practice && (!lesson.video || lesson.video.completed);
   const next = findLesson(subject, subject.nextId);
   const done = isDone(lesson);
-  const locked = lesson.state === "locked";
   const readingReview = useRef(eventId());
   const [focusKey, requestFocus] = useState(0);
 
@@ -214,7 +225,7 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
     try {
       const result = await save(body);
       setFeedback(result.feedback);
-      requestFocus((n) => n + 1);
+      requestFocus((n) => n + 1);return true;
     } catch (reason) {
       setError(reason.message);
     } finally {
@@ -224,6 +235,7 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
 
   return (
     <article className="lp-lesson">
+      <PlanStrip setExam={setExam} activePhase={phase} setReviewPlan={setReviewPlan} lessonId={lesson.id} onPhase={kind=>choose(kind==="quiz"&&!ready||!isQuiz&&["quiz","practice"].includes(kind)?"intro":kind)}/>
       <header className="lp-lesson-title">
         <small>
           {nameOf(subject)} · {unit.name}
@@ -231,61 +243,19 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
         <h1>{lesson.label}</h1>
         {lesson.score != null && <p>أفضل نتيجة في الاختبار {lesson.score}٪</p>}
       </header>
-      {locked ? (
-        <div className="lp-empty">
-          <h2>هذه المحطّة مغلقة</h2>
-          <p>أكمل متطلّبات الدرس السابق لفتح الأنشطة. المراجع والمعلّم متاحون دائمًا.</p>
-          {next && (
-            <Link className="lp-btn" to={lessonUrl(next.id)}>
-              تابع من {next.label}
-            </Link>
-          )}
-          <Resources {...{ lesson, subject }} />
-        </div>
-      ) : (
         <div className="lp-layout">
           <aside className="lp-steps">
             <h2>أنشطة الدرس</h2>
-            <button aria-pressed={phase === "intro"} onClick={() => choose("intro")} disabled={busy}>
-              {lesson.video ? <CirclePlay /> : <BookOpen />}
-              {lesson.video ? "شاهد الشرح" : "راجع الدرس"}
-              {(lesson.video?.completed || lesson.reported) && <Check />}
-            </button>
-            {isQuiz && (
-              <>
-                <button
-                  data-testid="path-practice"
-                  aria-pressed={phase === "practice"}
-                  disabled={busy}
-                  onClick={() => choose("practice")}
-                >
-                  <PencilLine />
-                  {lesson.practice ? "إعادة التدريب" : "تدرّب"}
-                  {lesson.practice && <Check />}
-                </button>
-                <button
-                  data-testid="path-quiz"
-                  aria-pressed={phase === "quiz"}
-                  disabled={busy || !ready}
-                  onClick={() => choose("quiz")}
-                >
-                  <ListChecks />
-                  {lesson.score != null ? "إعادة الاختبار" : "اختبار الدرس"}
-                  {done && <Check />}
-                </button>
-                <small>
-                  {ready
-                    ? "درجة النجاح " + lesson.pass + "٪"
-                    : lesson.video && !lesson.video.completed
-                      ? "أكمل المشاهدة والتدريب لفتح الاختبار."
-                      : "أكمل التدريب لفتح الاختبار."}
-                </small>
-              </>
-            )}
-            {rate && <>
-              <button aria-pressed={phase==="exam"} disabled={busy} onClick={()=>choose("exam")}><ListChecks/>أسئلة وزارية</button>
-              <button aria-pressed={phase==="summary"} disabled={busy} onClick={()=>choose("summary")}><BookOpen/>تلخيص الدرس للمراجعة</button>
-            </>}
+            {actions.map(([kind,title,Icon,missing])=>{
+              const blocked=kind==="quiz"&&!missing&&!ready;
+              return <button key={kind} aria-pressed={phase===kind} disabled={busy||blocked}
+                data-testid={"path-"+kind} data-missing={missing||undefined} onClick={()=>choose(kind)}>
+                <Icon/>{title}
+                {missing?<small>غير مضاف</small>:blocked?<small>مقفل · أكمل التدريب{lesson.video&&!lesson.video.completed?" والمشاهدة":""}</small>:
+                  (kind==="intro"&&lesson.video?.completed||kind==="practice"&&lesson.practice||kind==="quiz"&&done)?<Check/>:null}
+              </button>
+            })}
+            {isQuiz&&ready&&<small>درجة النجاح {lesson.pass}٪</small>}
             <Resources {...{ lesson, subject }} />
           </aside>
           <section className="lp-stage" ref={stage} tabIndex={-1} aria-label="نشاط الدرس">
@@ -304,18 +274,17 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
               {lesson.video ? (
                 <div className="rate-columns">
                   <Player {...{ player, save, pulse }} video={lesson.video} label={lesson.label} />
-                  {rate && phase==="intro" && <LessonTutor activity="video" />}
+                  {phase==="intro" && <LessonTutor lesson={lesson} activity="video" />}
                 </div>
               ) : (
                 <div className="lp-reading">
                   <BookOpen size={42} />
                   <h2>{lesson.label}</h2>
                   <p>
-                    لا يتوفر فيديو موثّق لهذا الدرس حاليًا. راجع {lesson.path ? "الدرس التفاعلي أو " : ""}كتاب
-                    الوزارة.
+                    لم يُضف فيديو شرح لهذا الدرس بعد.
                   </p>
                   {lesson.path ? (
-                    <PathLink className="lp-btn" to={lesson.path}>
+                    <PathLink className="lp-btn" to={lesson.path+(window.location.search.includes("plan=")?window.location.search:"")}>
                       {lesson.path.startsWith("/lesson/") ? "افتح الكتاب التفاعلي" : "افتح الدرس"}
                     </PathLink>
                   ) : (
@@ -325,6 +294,7 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                   )}
                 </div>
               )}
+              {!lesson.video&&phase==="intro"&&<LessonTutor lesson={lesson} activity="intro"/>}
               <Recall pulse={pulse} />
               {!isQuiz && (
                 <div className="lp-notice">
@@ -350,13 +320,13 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                 </div>
               )}
             </div>
-            {rate && ["summary","exam"].includes(phase) && <RateStudy phase={phase}/>}
-            {["quiz","practice"].includes(phase) &&
-              (feedback ? (
+            {missing&&phase!=="intro"&&<div className="lp-missing" role="status">{missing}</div>}
+            {!missing && ["summary","exam"].includes(phase) && <RateStudy key={phase+JSON.stringify(exam)} lesson={lesson} group={exam?.numbers} planId={exam?.planId} reviewPlan={reviewPlan} phase={phase}/>}
+            {!missing&&["quiz","practice"].includes(phase) && <div className="rate-columns"><div>{feedback ? (
                 <Feedback {...{ lesson, feedback }} kind={phase} retry={() => choose(phase)} />
               ) : (
                 <Assessment key={phase} kind={phase} {...{ lesson, pulse, busy }} onSave={submit} />
-              ))}
+              )}</div><LessonTutor key={phase} lesson={lesson} activity={phase}/></div>}
             {error && <p role="alert">{error}</p>}
             {syncError && <p role="alert">تعذّر تسجيل وقت الدراسة. تفقّد اتصالك.</p>}
             <footer>
@@ -390,7 +360,6 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
             </footer>
           </section>
         </div>
-      )}
     </article>
   );
 }

@@ -131,7 +131,7 @@ test(
     const initial = await a.view();
     assert.equal(initial.xp, 0);
     assert.equal(lesson(initial, first).state, "available");
-    assert.equal(lesson(initial, second).state, "locked");
+    assert.equal(lesson(initial, second).state, "available");
     assert.equal(await LearningPath.countDocuments(pathKey(a.user)), 0);
     for (const q of [...lesson(initial, first).questions, ...lesson(initial, first).practiceQuestions]) {
       for (const field of ["key", "correct", "answer", "solution", "explanation"])
@@ -140,7 +140,7 @@ test(
     assert.equal(lesson(await c.view({ owner: String(a.user._id), stream: "scientific" }), first), undefined);
     await c.post(first, { kind: "video", position: 5, stream: "scientific", owner: String(a.user._id) }, 404);
     await a.post("missing-lesson", { kind: "reading" }, 404);
-    await a.post(second, { kind: "reading", passed: true }, 409);
+    await a.post(second, { kind: "reading", passed: true }, 400);
     await a.post(first, { kind: "reading", score: 100 }, 400);
     await a.post(first, { kind: "quiz", answers: quizAnswers() }, 400);
     await a.post(first, { kind: "practice", answers: {} }, 400);
@@ -185,7 +185,7 @@ test(
     assert.equal(failed.feedback.score, 0);
     assert.equal(failed.xp, repeated[0].xp);
     assert.equal(lesson(failed, first).state, "revision");
-    assert.equal(lesson(failed, second).state, "locked");
+    assert.equal(lesson(failed, second).state, "available");
     const retry = { kind: "quiz", answers: quizAnswers(), attemptId: randomUUID() };
     const wins = await Promise.all([a.post(first, retry), a.post(first, retry)]);
     assert.equal(wins[0].xp, wins[1].xp);
@@ -206,7 +206,7 @@ test(
     assert.equal(await LearningPath.countDocuments(pathKey(a.user)), 1);
     const other = await b.view({ owner: String(a.user._id) });
     assert.equal(other.xp, 0);
-    assert.equal(lesson(other, second).state, "locked");
+    assert.equal(lesson(other, second).state, "available");
     assert.equal(lesson(other, first).video.resume, 0);
 
     const plan = await b.setPlan({
@@ -224,9 +224,20 @@ test(
     assert.equal(lesson(advanced, first).earlier, true);
     assert.equal(lesson(advanced, first).state, "available");
     assert.equal(lesson(advanced, second).state, "available");
-    assert.equal(lesson(advanced, third).state, "locked");
+    assert.equal(lesson(advanced, third).state, "available");
     assert.equal(advanced.nextId, second);
-    await b.post(third, practice, 409);
+    const fresh = await student("scientific");
+    const before = await fresh.view();
+    assert.ok(lesson(before, third).practiceQuestions.length);
+    assert.equal(lesson(before, third).practice, false);
+    await fresh.post(third, {kind:"quiz",answers:practiceAnswers("1-3")}, 400);
+    await fresh.post(third, {kind:"practice",answers:practiceAnswers("1-3"),attemptId:randomUUID()});
+    const after = await fresh.view();
+    assert.equal(lesson(after, third).state,"in_progress");
+    assert.equal(lesson(after, third).practice,true);
+    assert.equal(lesson(after, first).state,"available");
+    assert.equal(lesson(after, second).state,"available");
+    assert.equal(after.nextId,first);
     const firstBook = await c.view();
     const bookLesson = firstBook.subjects[0].units[0].lessons[0];
     assert.equal(bookLesson.video, null);

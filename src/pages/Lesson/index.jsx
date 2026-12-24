@@ -1,7 +1,7 @@
 import FinishLesson from "./FinishLesson";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import BookNavigation from "./BookNavigation";
+import BookNavigation,{BookPlan} from "./BookNavigation";
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import StudentBadge from '../../components/common/StudentBadge';
 import { useAuth } from '../../context/AuthContext';
@@ -64,7 +64,7 @@ function BookReader({ book }) {
   const saveMessage = { loading: 'جاري تحميل التقدم…', empty: 'لم يُحفظ تقدم بعد', saving: 'جاري حفظ التقدم…', saved: 'تم حفظ التقدم', error: 'تعذر حفظ التقدم؛ يمكنك متابعة القراءة والمحاولة.' }[saveState];
 
   return <div className="app-screen book-screen" dir="rtl">
-    <header className="book-header"><BookNavigation code={book.id} /><h1 className="sr-only">{book.title}</h1><StudentBadge /></header>
+    <header className="book-header"><BookNavigation code={book.id} /><h1 className="sr-only">{book.title}</h1><StudentBadge /></header><BookPlan code={book.id}/>
     <main className="book-main">
       <div className="book-toolbar">
         <div className="book-pagination"><button type="button" onClick={() => go(page - 1)} disabled={page === 1} aria-label="الصفحة السابقة"><ChevronRight size={19} /></button><span>صفحة الكتاب {reference.printedPage.toLocaleString('ar')} <small>({page.toLocaleString('ar')} / {book.pageCount.toLocaleString('ar')})</small></span><button type="button" onClick={() => go(page + 1)} disabled={page === book.pageCount} aria-label="الصفحة التالية"><ChevronLeft size={19} /></button></div>

@@ -96,10 +96,18 @@ export function schedulePrepared(preferences, lessons, assessment, now = new Dat
       let used = 0;
       while (used < capacity && activityIndex < lesson.activities.length) {
         const activity = lesson.activities[activityIndex];
-        const minutes = Math.min(capacity - used, activity.minutes - activityOffset);
-        activities.push({ ...activity, minutes, offsetMinutes: activityOffset, totalMinutes: activity.minutes });
+        const room = Math.min(capacity - used, activity.minutes - activityOffset);
+        const minutes = activity.numbers ? room - room%4 : room;
+        if(!minutes)break;
+        const chunk=activity.numbers?.slice(activityOffset/4,(activityOffset+minutes)/4);
+        activities.push({ ...activity, ...(chunk&&{numbers:chunk,title:"أسئلة وزارية · "+chunk.length+" أسئلة"}), minutes, offsetMinutes: activityOffset, totalMinutes: activity.minutes });
         used += minutes; activityOffset += minutes;
         if (activityOffset === activity.minutes) { activityOffset = 0; activityIndex++; }
+      }
+      if(!used){
+        if(end-cursor<4)break;
+        continuous=scheduleRules.maxContinuousMinutes;
+        continue;
       }
       cursor += used; continuous += used;
       const part = (partCounts.get(lesson.lessonId) || 0) + 1;

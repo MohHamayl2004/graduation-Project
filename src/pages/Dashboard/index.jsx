@@ -1,3 +1,4 @@
+import {PlanCard} from "../StudyPlan/PlanStrip";
 import { StudyButtons } from "../../gamification/StudyTools";
 import {Bell,Settings} from "lucide-react";
 import {useState} from "react";
@@ -58,7 +59,7 @@ function NextAction({ resource, schedule, onRefresh, navigate }) {
   </section>;
 }
 
-export function DashboardScreen({ user, resources, now, onRefresh }) {
+export function DashboardScreen({ showPlan, user, resources, now, onRefresh }) {
   const navigate = useNavigate();
   const { plans, materials, chats } = resources;
   const [open,setOpen]=useState(false);
@@ -95,7 +96,7 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
             </div>
             {user.schoolBenefit?.discountPercent ? <p className="dashboard-benefit">خصم مدرستك: {user.schoolBenefit.discountPercent}% · {user.schoolBenefit.schoolName}</p> : null}
 
-            <NextAction resource={plans} schedule={schedule} onRefresh={onRefresh} navigate={navigate} />
+            {showPlan?<PlanCard user={user} legacy={summary?.plan&&<NextAction resource={plans} schedule={schedule} onRefresh={onRefresh} navigate={navigate} />}/>:<NextAction resource={plans} schedule={schedule} onRefresh={onRefresh} navigate={navigate} />}
 
             <div className="dashboard-columns">
               <div className="dashboard-primary-column">
@@ -138,5 +139,5 @@ export function DashboardScreen({ user, resources, now, onRefresh }) {
 export default function Dashboard() {
   const { auth } = useAuth();
   const { resources, now, refresh } = useDashboard(auth.token);
-  return <DashboardScreen user={auth.user} resources={resources} now={now} onRefresh={refresh} />;
+  return <DashboardScreen showPlan user={auth.user} resources={resources} now={now} onRefresh={refresh} />;
 }

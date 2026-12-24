@@ -21,7 +21,7 @@ export default function SelectedReport(){
     {["math","physics"].map(subject=>{
       const rows=marks.filter(l=>l.id.startsWith(subject+"-"));
       return <details key={subject}><summary>{subject==="math"?"الرياضيات":"الفيزياء"} · {rows.filter(l=>complete(l.state)).length} من {rows.length} دروس المسار</summary>
-        {rows.map(l=><p key={l.id}>{l.unit} · {l.label} · {l.state==="mastered"?"✓ مكتمل ومتقن":complete(l.state)?"✓ مكتمل":l.state==="revision"?"مراجعة":data.states[l.id]==="in_progress"?"قيد التقدّم":"لم يكتمل"}{l.readingReviews>0&&" · مراجعات القراءة "+l.readingReviews}</p>)}
+        {rows.map(l=><p key={l.id}>{l.unit} · {l.label} {data.bank[l.id]?.length>0&&<span> · وزاري {data.reports[l.id].answered} من {data.bank[l.id].length} · صحيحة {data.reports[l.id].correct} · خاطئة {data.reports[l.id].wrong} · دون تصحيح {data.reports[l.id].ungraded} · </span>} {l.state==="mastered"?"✓ مكتمل ومتقن":complete(l.state)?"✓ مكتمل":l.state==="revision"?"مراجعة":data.states[l.id]==="in_progress"?"قيد التقدّم":"لم يكتمل"}{l.readingReviews>0&&" · مراجعات القراءة "+l.readingReviews}</p>)}
       </details>
     })}
     <h3>متوسط التغير</h3>

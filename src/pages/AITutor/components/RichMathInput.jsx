@@ -27,7 +27,7 @@ function serialize(node) {
   return /^(DIV|P)$/.test(node.nodeName) && node.previousSibling && !node.classList.contains("tutor-rich-input") ? `\n${content}` : content;
 }
 
-export default forwardRef(function RichMathInput({ value, onChange, onSubmit, disabled, maxLength }, ref) {
+export default forwardRef(function RichMathInput({ value, onChange, onSubmit, disabled, maxLength,label="سؤالك للمعلّم الذكي",placeholder="اسألني عن أي إشي بالمواد" }, ref) {
   const editor = useRef(null);
   const savedRange = useRef(null);
   const activeMath = useRef(null);
@@ -211,7 +211,7 @@ export default forwardRef(function RichMathInput({ value, onChange, onSubmit, di
   }, []);
 
   return <div ref={editor} role="textbox" aria-multiline="true" aria-disabled={disabled || undefined}
-    aria-label="سؤالك للمعلّم الذكي" data-placeholder="اسألني عن أي إشي بالمواد" dir="rtl"
+    aria-label={label} data-placeholder={placeholder} dir="rtl"
     contentEditable={!disabled} suppressContentEditableWarning className="tutor-rich-input"
     onInput={emit} onBlur={saveSelection}
     onKeyDown={(event) => {

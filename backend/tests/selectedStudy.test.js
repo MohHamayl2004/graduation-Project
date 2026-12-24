@@ -7,7 +7,7 @@ import {signToken} from "../services/tokenService.js";
 import User from "../models/User.js";
 import {connectTestDatabase,disconnectTestDatabase} from "./helpers/testDatabase.js";
 import {FocusPlan,RateAttempt,RATE,publicQuestions,grade,tutorPrompt} from "../services/focusedStudy.js";
-import {buildFocus,focusCatalog} from "../../shared/focusedPlan.js";
+import {examGroup,buildFocus,focusCatalog} from "../../shared/focusedPlan.js";
 import {LearningPath,pathKey} from "../services/learningPath.js";
 import katex from "katex";
 
@@ -30,6 +30,20 @@ test("real editions, timing gates, budget, breaks, review and exam",()=>{
   assert.throws(()=>buildFocus({...daily,availability:[...daily.availability,...daily.availability]},"scientific"));
   assert.throws(()=>buildFocus({...daily,availability:[{date,start:"18:00",end:"17:00"}]},"scientific"));
   assert.throws(()=>buildFocus(daily,"literary"));
+});
+
+test("ministerial priority, time and disjoint groups across breaks",()=>{
+  assert.deepEqual(examGroup([1,2,3],{1:{last:{correct:true}},3:{last:{correct:false}}}),[3,2,1]);
+  const groups={[RATE]:[1,2,3,4,5,6,7,8]};
+  const full=buildFocus({...daily,examCount:8},"scientific",{},null,groups);
+  const plain=buildFocus(daily,"scientific");
+  assert.equal(full.minutes-plain.minutes,32);
+  assert.ok(full.breaks.length>=plain.breaks.length);
+  const parts=full.sessions.flatMap(s=>s.activities.filter(a=>a.id==="exam"));
+  assert.deepEqual(parts.flatMap(a=>a.numbers),groups[RATE]);
+  assert.ok(parts.every(a=>a.minutes===4*a.numbers.length));
+  assert.ok(full.sessions.filter(s=>s.lessonId===physics).every(s=>!s.activities.some(a=>a.id==="exam")));
+  assert.ok(buildFocus({...weekly,examCount:8},"scientific",{},null,groups).reason);
 });
 
 test("match numbered key columns and check worked arithmetic independently",()=>{
@@ -71,6 +85,23 @@ test("authenticated plan, protected solutions, progress, retry and review isolat
   }
   const a=await student(),b=await student(),url="selected-study";
   await api.get("/api/"+url+"/rate").expect(401);
+  const z=await student(),lessonId="math-u1-l2";
+  const bank=url+"/rate?lessonId="+lessonId;
+  const first=await z.send(bank).expect(200);
+  assert.doesNotMatch(first.text,/sourceKey|solution|"key"|keyPage|answerImage/i);
+  assert.equal(first.body.questions[0].page,14);
+  const data={number:2001,lessonId,eventId:randomUUID(),answer:"أ"};
+  await z.send(url+"/rate",{...data,lessonId:RATE}).expect(400);
+  for(let i=0;i<2;i++){
+    const {body}=await z.send(url+"/rate",data).expect(200);
+    assert.equal(body.result.correct,true);
+    assert.equal(body.result.keyPage,207);
+  }
+  assert.equal(await RateAttempt.countDocuments({owner:z.user._id}),1);
+  assert.equal((await b.send(bank)).body.answered,0);
+  const essay=await z.send(url+"/rate",{...data,number:2039,eventId:randomUUID(),answer:"3"}).expect(200);
+  assert.equal(essay.body.result.correct,null);
+  assert.match(essay.body.result.answerImage,/^iVBOR/);
   const before=await a.send(url+"/rate").expect(200);
   assert.equal(before.body.answered,0);
   assert.doesNotMatch(before.text,/sourceKey|solution|"key"/i);
@@ -94,6 +125,24 @@ test("authenticated plan, protected solutions, progress, retry and review isolat
   await a.send(url+"/plans",{...payload,form:{...weekly,budgets:{[date]:10}}}).expect(400);
   const saved=(await a.send(url+"/plans",payload).expect(200)).body.plan;
   assert.equal((await a.send(url+"/plans",payload)).body.plan._id,saved._id);
+  const exams=saved.sessions.flatMap(s=>s.activities.filter(a=>a.id==="exam"));
+  assert.equal(exams.length,1);
+  assert.equal(exams[0].minutes,8);
+  assert.equal(new Set(exams[0].numbers).size,2);
+  const answer={number:exams[0].numbers[0],planId:saved._id,eventId:randomUUID(),answer:"أ"};
+  await b.send(url+"/rate",answer).expect(400);
+  await a.send(url+"/rate",answer).expect(200);
+  await a.send(url+"/rate",answer).expect(200);
+  assert.deepEqual((await a.send(url)).body.plans[0].attempted,[answer.number]);
+  const original=buildFocus(weekly,"scientific");
+  const old=await FocusPlan.create({...original,eventId:randomUUID(),owner:a.user._id,stream:"scientific"});
+  const add=url+"/plans/"+old._id+"/exams";
+  await b.send(add,{count:2}).expect(400);
+  const preview=(await a.send(add,{count:2}).expect(200)).body;
+  assert.equal(preview.extra,8);
+  await a.send(add,{count:2,confirm:preview}).expect(200);
+  await a.send(add,{count:2,confirm:preview}).expect(400);
+  assert.equal((await FocusPlan.findById(old._id)).minutes,original.minutes+8);
   const linked={eventId:randomUUID(),form:{...daily,parentWeeklyId:saved._id}};
   await b.send(url+"/plans",linked).expect(400);
   await a.send(url+"/plans",linked).expect(200);
@@ -104,4 +153,6 @@ test("authenticated plan, protected solutions, progress, retry and review isolat
   assert.equal((await a.send(url)).body.states[physics],"completed");
   assert.equal((await LearningPath.findOne(pathKey(a.user))).nodes[physics].reported,true);
   assert.equal((await b.send(url)).body.plans.length,0);
+  await b.send(url+"/plans/"+saved._id+"/remove",{}).expect(200);
+  assert.ok((await a.send(url)).body.plans.some(p=>p._id===saved._id));
 });

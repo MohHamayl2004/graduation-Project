@@ -12,7 +12,7 @@ export default function FinishLesson({ code }) {
         headers: { Authorization: "Bearer " + auth.token },
         body: JSON.stringify({ code }),
       });
-      setMessage("✓");
+      setMessage("✓");window.dispatchEvent(new Event("nipras:plan-change"));
     } catch (e) {
       setMessage(e.message);
     }

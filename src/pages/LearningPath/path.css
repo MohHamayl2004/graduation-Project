@@ -376,15 +376,6 @@
 .lp-stop[aria-current] .lp-node {
   animation: lpBeacon 1.8s ease-out 3;
 }
-.lp-stop:disabled {
-  color: var(--lp-sub);
-  background: var(--lp-page);
-  box-shadow: none;
-}
-.lp-stop:disabled .lp-node {
-  background: var(--lp-muted);
-  color: var(--lp-sub);
-}
 .lp-nodes [data-state="mastered"] .lp-node,
 .lp-nodes [data-state="revision"] .lp-node {
   color: var(--lp-gold);
@@ -680,10 +671,10 @@
   }
   .lp-steps button {
     width: auto;
-    flex: 1;
+    flex: 1 1 125px;
     display: grid;
     place-items: center;
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     text-align: center;
     padding: 9px;
     gap: 4px;
@@ -772,3 +763,10 @@
   padding: 7px 14px;
   border-radius: 12px;
 }
+
+.lp-steps button:has(small){flex-wrap:wrap}
+.lp-steps button small{flex-basis:100%;line-height:1.6}
+.lp-steps button[data-missing] small{font-size:.78rem;color:#61736c}
+.lp-steps button[data-missing][aria-pressed=true] small{color:inherit}
+.lp-stage .lp-missing{padding:clamp(24px,6vw,70px) 16px;background:#f6faf7;border:1px dashed #a7c6b8;border-radius:18px;text-align:center;font-weight:700}
+.pick-saved select,.pick-wrap select{max-width:100%;min-height:44px}

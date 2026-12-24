@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import BookNavigation from "../Lesson/BookNavigation";
+import BookNavigation,{BookPlan} from "../Lesson/BookNavigation";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import MathText from "../AITutor/components/MathText";
@@ -462,7 +462,7 @@ export default function MathUnit() {
           نِبراس · الوحدة الأولى
         </Link>
         <Link to="/ai-tutor">المعلم الذكي</Link>
-      </header>
+      </header><BookPlan code={code}/>
       <main className="math-unit-main">
         {error && <p role="alert">{error}</p>}
         {!code ? (

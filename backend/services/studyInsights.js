@@ -61,7 +61,7 @@ export function renderStudyInsights({
     s.units.flatMap((u) => u.lessons.map((l) => ({ ...l, subjectId: s.id }))),
   );
   const byId = new Map(lessons.map((l) => [l.id, l]));
-  const weak = lessons.filter((l) => l.weak && l.state !== "locked");
+  const weak = lessons.filter((l) => l.weak);
   const active = lessons.find((l) => l.state === "in_progress" && !l.earlier);
   const next = active || byId.get(chosen ? chosen.nextId : view.nextId);
   const target = weak[0] || next;
