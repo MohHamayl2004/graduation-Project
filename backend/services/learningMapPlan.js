@@ -2,7 +2,7 @@ import { distributeActivities, varkProfile } from "../../shared/studySchedule.js
 import { ApiError } from "../errors/ApiError.js";
 import { unitLessons } from "./mathUnitCurriculum.js";
 import { reviewedDefinitions } from "../data/unit1Definitions.js";
-import { rateOfChangeQuiz } from "../../src/data/quizzes/rateOfChange.js";
+import { quizzes as quizFiles, rateOfChangeQuiz } from "../../src/data/quizzes/rateOfChange.js";
 import { lessonBooks } from "../../shared/lessonBook.js";
 import { lessonMastery } from "../../shared/lessonMastery.js";
 import {
@@ -170,6 +170,8 @@ export function hydrate(plan, subjects) {
   return current;
 }
 
+const quizLessons = new Map(quizFiles.map((q) => [q.id, q.studyLessonId]));
+
 // Count first answers per activity. A start selection and a book completion
 // are never quiz answers. Older positional IDs only align for rate of change.
 export function learningEvidence(subjects, books, quizzes, checks, placements = {}) {
@@ -194,8 +196,9 @@ export function learningEvidence(subjects, books, quizzes, checks, placements = 
     }
   }
   for (const q of [...quizzes].reverse()) {
-    if (q.quizId === rateOfChangeQuiz.id)
-      for (const a of q.answers) add(rateOfChangeQuiz.studyLessonId, "rate:" + a.questionId, a);
+    const prefix = q.quizId === rateOfChangeQuiz.id ? "rate" : q.quizId;
+    for (const a of quizLessons.has(q.quizId) ? q.answers : [])
+      add(quizLessons.get(q.quizId), prefix + ":" + a.questionId, a);
   }
   for (const c of checks) {
     if (c.lessonId === rateOfChangeQuiz.studyLessonId)

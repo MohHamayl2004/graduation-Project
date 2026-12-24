@@ -40,7 +40,7 @@ function Summary({ quiz, results, onRestart, onReview, saved }) {
   return <Card padding="lg" className="qz-summary">
     <div className="qz-score" style={{ "--share": share }}><strong>{right}</strong><span>من {quiz.questions.length}</span></div>
     <div>
-      <h2 className="font-display text-2xl font-semibold text-ink">{share === 1 ? "ممتاز! كل إجاباتك صحيحة" : share >= 0.7 ? "شغل حلو، راجع الأخطاء" : "محتاج تراجع متوسط التغير"}</h2>
+      <h2 className="font-display text-2xl font-semibold text-ink">{share === 1 ? "ممتاز! كل إجاباتك صحيحة" : share >= 0.7 ? "شغل حلو، راجع الأخطاء" : `محتاج تراجع ${quiz.topic || quiz.title}`}</h2>
       <p className="mt-2 text-sm leading-7 text-ink-muted">اضغط على أي سؤال لترجع له وتشوف الحل.</p>
       {saved === "saved" && <p className="mt-1 text-sm font-semibold text-accent">حُفظت علامتك، وبتلاقيها بصفحة التقدم.</p>}
       {saved === "failed" && <p className="mt-1 text-sm text-error">ما قدرنا نحفظ العلامة هلأ؛ تأكد من الاتصال وأعد الاختبار.</p>}
