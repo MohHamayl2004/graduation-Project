@@ -764,3 +764,11 @@
     transform: none;
   }
 }
+
+.lp-nav .lp-return {
+  background: var(--lp-soft);
+  color: var(--lp-green);
+  min-height: 44px;
+  padding: 7px 14px;
+  border-radius: 12px;
+}

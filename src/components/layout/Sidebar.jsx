@@ -10,10 +10,12 @@ import {
   TrendingUp,
   CalendarDays,
   ChevronLeft,
+  LogOut,
   Menu,
   X
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import Logo from "../common/Logo";
 import NiprasMascotMenu from "../common/NiprasMascotMenu";
 import StudentBadge from "../common/StudentBadge";
@@ -33,6 +35,7 @@ const navItems = [
 
 export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const { t } = useTranslation(["nav", "common"]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef(null);
@@ -84,6 +87,13 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
     if (path) navigate(path);
   };
 
+  const confirmLogout = () => {
+    if (!window.confirm("هل تريد تسجيل الخروج من حسابك في نبراس؟")) return;
+    setMobileOpen(false);
+    signOut();
+    navigate("/", { replace: true });
+  };
+
   return (
     <>
       <button
@@ -101,7 +111,7 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
       {mobileOpen ? (
         <div
           data-drawer-backdrop
-          className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-[69] bg-ink/40 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -122,7 +132,7 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
         aria-hidden={!wide && !mobileOpen}
         {...(!wide && !mobileOpen ? { inert: "" } : {})}
         aria-label="التنقّل الرئيسي"
-        className={`app-drawer fixed inset-y-0 start-0 z-50 flex shrink-0 flex-col lg:z-auto ${
+        className={`app-drawer fixed inset-y-0 start-0 z-[70] flex shrink-0 flex-col lg:z-auto ${
           mobileOpen ? "translate-x-0" : "max-lg:invisible max-lg:-translate-x-full max-lg:rtl:translate-x-full"
         }`}
       >
@@ -168,9 +178,19 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
               );
             })}
           </ul>
+          {!isCollapsed && (wide || mobileOpen) && (
+            <button
+              type="button"
+              className="mt-4 flex w-full items-center border border-white/25 bg-white/10 text-start font-semibold focus-visible:outline-2 focus-visible:outline-white"
+              onClick={confirmLogout}
+            >
+              <LogOut size={19} aria-hidden="true" className="rtl:-scale-x-100" />
+              <span>تسجيل الخروج</span>
+            </button>
+          )}
         </nav>
         <div className="app-drawer-account">
-          <NiprasMascotMenu art={mascotArt || <img src={mascotConfig.image} alt="" />} enabled={wide || mobileOpen} onOpenChange={setAccountOpen} onNavigate={() => setMobileOpen(false)} />
+          <NiprasMascotMenu art={mascotArt || <img src={mascotConfig.image} alt="" />} enabled={wide || mobileOpen} onOpenChange={setAccountOpen} onNavigate={() => setMobileOpen(false)} onLogout={confirmLogout} />
           <StudentBadge onNavigate={() => setMobileOpen(false)} />
         </div>
       </aside>

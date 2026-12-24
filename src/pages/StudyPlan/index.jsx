@@ -6,12 +6,14 @@ import { useLearning } from "../../hooks/useLearning";
 import { localDate, localClock } from "../../../shared/learningMap";
 import { streamLabel } from "../../../shared/academicStreams";
 import Arc from "./Arc";
-import CourseDialog from "./CourseDialog";
+import SelectedStudy from "./SelectedStudy";
+import Preferences from "./Preferences";
+import CourseDialog, { Schedule } from "./CourseDialog";
 import SubjectArt from "./SubjectArt";
 import { bookUrl, colors, nameOf, progress } from "./course";
 import "./courses.css";
 
-function Subject({ subject, data, open }) {
+function Subject({ subject, data, open, selected }) {
   const { config, percent, next } = progress(subject, data);
   return (
     <button
@@ -35,7 +37,7 @@ function Subject({ subject, data, open }) {
         </>
       )}
       <span className="map-action">
-        {config ? "متابعة الدراسة" : "إعداد خطة المادة"}
+        {selected ? selected + " درس محدّد" : config ? "متابعة الدراسة" : "إعداد خطة المادة"}
         <ArrowLeft size={16} />
       </span>
     </button>
@@ -67,6 +69,12 @@ function Sessions({ items, title }) {
             <small>
               {s.subject.split(" · ")[0]} · {s.topicLabel || s.unit}
             </small>
+            {s.activities?.length > 0 && (
+              <details className="session-activities">
+                <summary>توزيع وقت الجلسة</summary>
+                {s.activities.map(a => <p key={a.id}><b>{a.title} · {a.minutes} د</b> {a.guidance}</p>)}
+              </details>
+            )}
           </div>
           {s.path ? (
             <Link to={s.path}>افتح الدرس</Link>
@@ -81,7 +89,23 @@ function Sessions({ items, title }) {
   );
 }
 
-function Plans({ configured, data, open }) {
+function Plans({ configured, data, open, save }) {
+  const [settings,setSettings] = useState(null);
+  const [updating,setUpdating] = useState(false);
+  const [error,setError] = useState("");
+  function editSchedule() {
+    setError("");
+    setSettings({budgets:plan.budgets,hour:plan.hour,targetGrade:plan.targetGrade,examDate:plan.examDate});
+  }
+  async function applySchedule(){
+    if(updating)return;
+    setUpdating(true);
+    try {
+      await save({...settings, expectedRevision:plan.revision || 0});
+      setSettings(null);
+    } catch(e) { setError(e.message); }
+    finally {setUpdating(false)}
+  }
   const { plan, done } = data;
   const today = localDate(),
     now = localClock();
@@ -95,10 +119,17 @@ function Plans({ configured, data, open }) {
       {data.activity && <p className="map-activity">درست اليوم {Math.floor(data.activity.today/60)} من {data.activity.goal} دقيقة · {Math.floor(data.activity.week/60)} دقيقة خلال ٧ أيام · <Link className="map-link" to="/lectures">تابع دروسك</Link></p>}
       <header>
         <h2>خطط موادي</h2>
-        <button className="map-link" onClick={(e) => open(null, "schedule", e)}>
+        <button className="map-link" onClick={editSchedule}>
           <CalendarDays size={18} /> تنظيم وقت الأسبوع
         </button>
       </header>
+      {settings && <section className="pick-card">
+        <h3>تنظيم وقت خطط المواد من نقطة بداية</h3>
+        <Schedule settings={settings} set={setSettings}/>
+        {error && <p role="alert">{error}</p>}
+        <button className="map-primary" disabled={updating} onClick={applySchedule}>تحديث الجدول</button>
+        <button className="map-link" disabled={updating} onClick={()=>setSettings(null)}>إلغاء</button>
+      </section>}
       {configured.map((subject) => {
         const { next, percent, reported, verified, config } = progress(subject, data);
         return (
@@ -135,7 +166,7 @@ function Plans({ configured, data, open }) {
       <Sessions title="مهام اليوم" items={upcoming.filter((s) => s.date === today)} />
       <Sessions title="الجلسات والمراجعات القادمة" items={upcoming.filter((s) => s.date !== today)} />
       {!upcoming.length && (
-        <button className="map-link" onClick={(e) => open(null, "schedule", e)}>
+        <button className="map-link" onClick={editSchedule}>
           إعداد أسبوع جديد
         </button>
       )}
@@ -146,6 +177,7 @@ function Plans({ configured, data, open }) {
 function Builder(state) {
   const { data, user } = state;
   const { subjects, plan, coverage } = data;
+  const [assessment,setAssessment] = useState(null);
   const [dialog, setDialog] = useState(null);
   function open(subject, initial, event) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -159,15 +191,18 @@ function Builder(state) {
           الصف الثاني عشر <i /> {streamLabel(user.stream)}
         </span>
         <h1>خريطة دراستك</h1>
-        {subjects.length > 0 && <p>اختر مادة وحدّد نقطة البداية، وسنرتّب دروسك في جدول واحد يناسب وقتك.</p>}
+        {subjects.length > 0 && <p>حدّد دروسك من مادة أو أكثر، ثم اختر أيامك ووقتك وراجع ملاءمة الخطة.</p>}
       </header>
+      <Preferences plan={plan} save={state.save} onResult={setAssessment} />
       {subjects.length ? (
         <>
-          <Arc
-            items={subjects}
-            paused={!!dialog}
-            renderCard={(s) => <Subject subject={s} data={data} open={open} />}
-          />
+          <SelectedStudy user={user} legacy={open} subjects={subjects} assessment={assessment}>
+            {(index,choose,selected)=><Arc
+              items={subjects}
+              paused={!!dialog || !!index}
+              renderCard={(s) => <Subject subject={s} selected={selected.filter(l=>l.unitId.startsWith(s.id+"-")).length} data={data} open={choose} />}
+            />}
+          </SelectedStudy>
           <div className="map-count" data-testid="count" data-configured={configured.length} role="status">
             <span>
               {subjects.map((s) => (
@@ -176,7 +211,7 @@ function Builder(state) {
             </span>
             أعددت {configured.length} من {subjects.length} مواد متاحة
           </div>
-          {configured.length > 0 && <Plans configured={configured} data={data} open={open} />}
+          {configured.length > 0 && <Plans configured={configured} data={data} open={open} save={state.save} />}
           <details className="map-coverage">
             <summary>تغطية المنهاج · كتب ٢٠٢٥</summary>
             <p>
@@ -186,7 +221,7 @@ function Builder(state) {
               تتوفر خطط لـ {subjects.length} كتب، منها {coverage.contentIds.length} بمحتوى تفاعلي داخل نبراس.
             </p>
             <p>
-              تُجدول الفيزياء حسب الفصول والمطالعة لأول ست وحدات فقط. تحقّق من متطلبات فوجك في{" "}
+              اختيار دروس الفيزياء يتبع فهرس الوحدات الأربع. خطة نقطة البداية تستخدم فهرس الفصول السابق. تحقّق من متطلبات فوجك في{" "}
               <a href="https://www.moe.edu.ps/class12/books" target="_blank" rel="noreferrer">
                 فهرس الوزارة
               </a>

@@ -95,7 +95,9 @@ test("plan routes require completed assessment, save only for logged-in owner, a
     const owner = req.get("X-Test-User"); if (!owner) return res.sendStatus(401); req.user = { _id: owner }; next();
   } })); app.use(errorHandler);
   assert.equal((await request(app).post("/plans").send(daily())).status, 401);
-  assert.equal((await request(app).post("/plans").set("X-Test-User", "new").send(daily())).status, 409);
+  const balanced = await request(app).post("/plans").set("X-Test-User", "new").send(daily());
+  assert.equal(balanced.status, 201);
+  assert.equal(balanced.body.plan.assessment, null);
   const saved = await request(app).post("/plans").set("X-Test-User", "alice").send({ ...daily(), owner: "bob", assessment: { scores: { V: 999 } } });
   assert.equal(saved.status, 201); assert.equal(saved.body.plan.owner, "alice");
   assert.equal(saved.body.plan.assessment.scores.V, 2);

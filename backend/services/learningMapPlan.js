@@ -1,3 +1,4 @@
+import { distributeActivities, varkProfile } from "../../shared/studySchedule.js";
 import { ApiError } from "../errors/ApiError.js";
 import { unitLessons } from "./mathUnitCurriculum.js";
 import { reviewedDefinitions } from "../data/unit1Definitions.js";
@@ -161,7 +162,12 @@ export function hydrate(plan, subjects) {
         plan.createdAt,
       );
   }
-  return { ...plan, configurations, reportedDone: plan.reportedDone || [] };
+  const current = { ...plan, configurations, reportedDone: plan.reportedDone || [] };
+  // Older plans have no activity breakdown. Supply one without rewriting the saved plan.
+  if (plan.sessions?.some(session => !session.activities)) {
+    return { ...current, ...activityDistribution(current, current) };
+  }
+  return current;
 }
 
 // Count first answers per activity. A start selection and a book completion
@@ -237,6 +243,27 @@ function tasks(subject, config, completed, mastery, targetGrade) {
   return queue;
 }
 
+// Keep a snapshot per subject so adding a course never retunes an earlier one.
+export function activityDistribution(plan, previous, assessment, applyAll = false) {
+  const activityProfiles = {};
+  for (const id of Object.keys(plan.configurations)) {
+    if (previous?.configurations?.[id] && !applyAll) {
+      activityProfiles[id] = previous.activityProfiles?.[id] || null;
+    } else {
+      activityProfiles[id] = assessment?.completedAt
+        ? { version: assessment.version, scores: assessment.scores } : null;
+    }
+  }
+  const minutes = stamp => Number(stamp.slice(0, 2)) * 60 + Number(stamp.slice(3));
+  const sessions = (plan.sessions || []).map(session => {
+    const snapshot = activityProfiles[session.subjectId || session.id.split("-")[0]];
+    const profile = varkProfile(snapshot?.scores);
+    const activities = distributeActivities(minutes(session.end) - minutes(session.start), profile);
+    return { ...session, activities };
+  });
+  return { activityProfiles, sessions };
+}
+
 export function buildPlan({
   stream,
   subjects,
@@ -247,6 +274,7 @@ export function buildPlan({
   checks = [],
   path = {done:[],reported:[],weak:[]},
   activity,
+  assessment,
   now = new Date(),
 }) {
   if (!isRecord(request) || !subjects.length) throw invalid("لا تتوفر خطة لهذا الفرع.");
@@ -336,7 +364,7 @@ export function buildPlan({
     reportedDone: [...reportedDone],
     mastery,
     placements,
-    sessions,
+    ...activityDistribution({ configurations, sessions }, before, assessment),
     starts: Object.fromEntries(Object.entries(configurations).map(([id, c]) => [id, c.lessonId])),
   };
 }

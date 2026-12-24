@@ -179,6 +179,7 @@ async function journey(browser, origin, account, stage, index) {
 
     if (viewport.width < 1024) await page.locator(".app-menu-trigger").click();
     await page.getByRole("button", { name: "قائمة الحساب" }).click();
+    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("menuitem", { name: "تسجيل الخروج" }).click();
     await page.waitForURL((url) => ["/", "/login"].includes(url.pathname));
     assert.equal(await page.evaluate(() => sessionStorage.getItem("nipras.token")), null);

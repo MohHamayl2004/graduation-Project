@@ -1,3 +1,4 @@
+import LearningAssessment from "../models/LearningAssessment.js";
 import MapPlan from "../models/MapPlan.js";
 import { LearningPath, pathKey, pathEvidence } from "../services/learningPath.js";
 import { getActivity } from "../services/studyActivity.js";
@@ -14,6 +15,7 @@ import { coverageFor } from "../../shared/learningMap.js";
 import {
   bookId,
   buildPlan,
+  activityDistribution,
   curriculum,
   hydrate,
   learningEvidence,
@@ -90,16 +92,39 @@ router.post(
   }),
 );
 router.put(
+  "/preferences",
+  asyncHandler(async (req, res) => {
+    const { _id: owner, stream } = req.user;
+    const [existing, assessment] = await Promise.all([
+      MapPlan.findOne({ owner, stream }).lean(),
+      LearningAssessment.findOne({ owner }).lean(),
+    ]);
+    if (!existing || req.body?.expectedRevision !== (existing.revision || 0)) throw conflict();
+    if (!assessment?.completedAt) throw new ApiError(409, "NO_PREFERENCES", "لم تُحفظ تفضيلات مكتملة بعد.");
+    const subjects = curriculum(stream);
+    const updates = activityDistribution(hydrate(existing, subjects), existing, assessment, true);
+    const plan = await MapPlan.findOneAndUpdate(
+      { owner, stream, ...version(existing) },
+      { $set: updates, $inc: { revision: 1 } },
+      { returnDocument: "after", runValidators: true },
+    ).lean();
+    if (!plan) throw conflict();
+    res.json({ plan: hydrate(plan, subjects) });
+  }),
+);
+
+router.put(
   "/",
   asyncHandler(async (req, res) => {
     const { stream, _id: owner } = req.user;
-    const [record, activity, existing, books, quizzes, checks] = await Promise.all([
+    const [record, activity, existing, books, quizzes, checks, assessment] = await Promise.all([
       LearningPath.findOne(pathKey(req.user)).lean(),
       getActivity(req.user),
       MapPlan.findOne({ owner }).lean(),
       LessonBookProgress.find({ owner }).lean(),
       QuizResult.find({ owner }).sort({ createdAt: -1 }).lean(),
       LessonResult.find({ owner }).lean(),
+      LearningAssessment.findOne({ owner }).lean(),
     ]);
     const previous = existing?.stream === stream ? existing : null;
     if (req.body?.expectedRevision !== undefined && req.body.expectedRevision !== (previous?.revision || 0))
@@ -114,6 +139,7 @@ router.put(
       checks,
       path: pathEvidence(record?.nodes),
       activity,
+      assessment,
     });
     const plan = await MapPlan.findOneAndUpdate(
       { owner, ...version(existing) },

@@ -25,7 +25,11 @@ export default function Player({ video, save, pulse, player, label }) {
     document.addEventListener("visibilitychange", stop);
     return () => {
       document.removeEventListener("visibilitychange", stop);
-      if (el && playing.current) report(el);
+      if (el && playing.current) {
+        playing.current = false;
+        el.pause();
+        report(el);
+      }
     };
   }, [player]);
 

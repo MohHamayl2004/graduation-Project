@@ -9,5 +9,7 @@ export function validateAssessment(payload = {}) {
     if (!Array.isArray(choices) || choices.length > 4 || new Set(choices).size !== choices.length || choices.some((c) => !["a", "b", "c", "d"].includes(c))) invalid();
   }
   if (complete && !answers.some((choices) => choices.length)) throw new ApiError(400, "EMPTY_ASSESSMENT", "اختر إجابة واحدة على الأقل قبل إنهاء الاستبيان");
-  return { version: VARK_VERSION, answers, cursor, scores: scoreVark(answers), completedAt: complete ? new Date() : null };
+  if (complete && answers.some(choices => !choices.length))
+    throw new ApiError(400, "INCOMPLETE_ASSESSMENT", "أجب عن كل الأسئلة لحفظ النتيجة، أو احفظ إجاباتك لتكمل لاحقًا.");
+  return { version: VARK_VERSION, answers, cursor, scores: complete ? scoreVark(answers) : null, completedAt: complete ? new Date() : null };
 }

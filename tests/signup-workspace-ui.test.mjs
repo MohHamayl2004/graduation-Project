@@ -8,7 +8,8 @@ test("signup and login use the real auth API with optional school code", async (
   assert.match(signupPage, /schoolCode/);
   assert.match(signupPage, /await\s+signup\s*\(/);
   assert.match(signupPage, /auth\/verify/);
-  assert.match(signupPage, /navigate\(\s*"\/login"/);
+  assert.match(signupPage, /signIn\(result\);\s*navigate\("\/dashboard", \{ replace: true \}\)/);
+  assert.doesNotMatch(signupPage, /navigate\("\/login",|signOut\(/);
   assert.doesNotMatch(signupPage, /SubscriptionPlanPicker/);
   assert.doesNotMatch(signupPage, /navigate\s*\(\s*["']\/analysis["']\s*\)/);
   assert.match(loginPage, /await\s+login\s*\(/);

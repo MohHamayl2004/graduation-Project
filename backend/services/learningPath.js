@@ -104,7 +104,7 @@ function weekKey(date) {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
-export function pathView({ subjects, plan, record, activity = {}, rules = {}, now = new Date() }) {
+export function pathView({ subjects, plan, assigned = [], record, activity = {}, rules = {}, now = new Date() }) {
   const { nodes = {}, grants = {}, xp = 0, badges = [] } = record || {};
   let nextId = null;
   const result = subjects.map(({ id, title, units, lessons }) => {
@@ -143,7 +143,7 @@ export function pathView({ subjects, plan, record, activity = {}, rules = {}, no
             ? n.mastered
               ? "mastered"
               : "completed"
-            : locked
+            : locked && !assigned.includes(l.id)
               ? "locked"
               : needs
                 ? "revision"
@@ -164,6 +164,7 @@ export function pathView({ subjects, plan, record, activity = {}, rules = {}, no
             pass,
             video,
             score: n.score ?? null,
+            readingReviews: n.readingReviews?.length || 0,
             practice: !!n.practice,
             questions: state === "locked" ? [] : publicItems(bank.quiz),
             practiceQuestions: state === "locked" ? [] : publicItems(bank.practice),
@@ -215,6 +216,12 @@ export function applyStep(ctx, id, input) {
   let feedback;
   if (kind === "video" && lesson.video) recordVideo(node, input, now);
   else if (kind === "reading" && !lesson.questions.length) node.reported = true;
+  else if (kind === "reviewReading" && !lesson.questions.length && lesson.reported) {
+    if (typeof input.attemptId !== "string" || !/^[a-zA-Z0-9_-]{8,80}$/.test(input.attemptId)) throw invalid("محاولة غير صالحة.");
+    node.readingReviews ??= [];
+    if (!node.readingReviews.some(r=>r.id===input.attemptId))
+      node.readingReviews.push({id:input.attemptId,at:+now});
+  }
   else if (["practice", "quiz"].includes(kind) && lesson.questions.length) {
     if (kind === "quiz" && (!node.practice || (lesson.video && !lesson.video.completed)))
       throw invalid("أكمل المشاهدة والتدريب أولًا.");
@@ -246,8 +253,8 @@ export function applyStep(ctx, id, input) {
     const score = Math.round((100 * correct) / items.length);
     feedback = { correct, total: items.length, score, explanations: items.map((q) => q.explanation) };
     node.history = [
-      ...(node.history || []).slice(-19),
-      { attemptId, kind, at: +now, feedback: { correct, total: items.length, score } },
+      ...(node.history || []),
+      { attemptId, kind, review: Boolean(node.passed || node.reported), at: +now, feedback: { correct, total: items.length, score } },
     ];
     if (kind === "practice") {
       node.practice = true;

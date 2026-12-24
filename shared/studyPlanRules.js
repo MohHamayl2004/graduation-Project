@@ -23,7 +23,7 @@ export function studySlotError(slots, index, { requireComplete = true } = {}) {
 }
 
 // Shared with the review screen; the API always validates again and computes totals itself.
-export function normalizeStudyPlan(input) {
+export function normalizeStudyPlan(input, catalog = studyLessons) {
   const fail = (message) => { throw new Error(message); };
   if (!input || !["daily", "weekly"].includes(input.type)) fail("اختر خطة يومية أو أسبوعية");
   if (!["regular", "exam"].includes(input.goal)) fail("اختر هدف الدراسة");
@@ -54,8 +54,8 @@ export function normalizeStudyPlan(input) {
   if (input.type === "daily") studyDays = [...new Set(availability.map((s) => s.date))];
   const parentWeeklyId = input.parentWeeklyId || null;
   if (parentWeeklyId && (input.type !== "daily" || typeof parentWeeklyId !== "string" || !/^[a-f\d]{24}$/i.test(parentWeeklyId))) fail("مرجع الخطة الأسبوعية غير صالح");
-  if (!Array.isArray(input.lessonIds) || !input.lessonIds.length || input.lessonIds.length > studyLessons.length || new Set(input.lessonIds).size !== input.lessonIds.length) fail("اختر درسًا واحدًا على الأقل بدون تكرار");
-  const byId = new Map(studyLessons.map((l) => [l.lessonId, l]));
+  if (!Array.isArray(input.lessonIds) || !input.lessonIds.length || input.lessonIds.length > catalog.length || new Set(input.lessonIds).size !== input.lessonIds.length) fail("اختر درسًا واحدًا على الأقل بدون تكرار");
+  const byId = new Map(catalog.map((l) => [l.lessonId, l]));
   const selections = input.lessonIds.map((id) => {
     if (!byId.has(id)) fail("أحد الدروس المختارة غير موجود؛ راجع اختيارك");
     return byId.get(id);

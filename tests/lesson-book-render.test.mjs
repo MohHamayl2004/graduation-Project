@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 test('lesson 1-1 renders the existing living book and its interactive leaves', async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ configFile: false, cacheDir: '.local/vite-book-test', plugins: [react()], server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
     const { default: Lesson } = await server.ssrLoadModule('/src/pages/Lesson/index.jsx');
     const { default: FlipbookPage } = await server.ssrLoadModule('/src/pages/Lesson/FlipbookPages.jsx');
@@ -34,6 +34,13 @@ test('lesson 1-1 renders the existing living book and its interactive leaves', a
     assert.match(leaves[5], /اسأل نبراس/);
     const other = render('/lesson/1-2');
     assert.match(other, /قواعد الاشتقاق/);
+    for (const [index, markup] of [html, other].entries()) {
+      const lesson = "math-u1-l" + (index + 1);
+      assert.match(markup, /العودة إلى الدرس/);
+      assert.ok(markup.includes('href="/lectures?lesson=' + lesson + '"'));
+      assert.ok(markup.includes('href="/lectures?subject=math&amp;focus=' + lesson + '"'));
+      assert.doesNotMatch(markup, /مكتبة الرياضيات/);
+    }
     assert.match(other, /<canvas/);
     assert.doesNotMatch(other, /discovery-workspace/);
     assert.doesNotMatch(other, /secant-title/);
@@ -41,7 +48,7 @@ test('lesson 1-1 renders the existing living book and its interactive leaves', a
 });
 
 test('graph points support keyboard movement and isolate SVG definitions', async () => {
-  const server = await createServer({ configFile: false, plugins: [react()], server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
+  const server = await createServer({ configFile: false, cacheDir: '.local/vite-book-test', plugins: [react()], server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
     const { default: DiscoveryGraph, pointAfterKey } = await server.ssrLoadModule('/src/pages/Lesson/DiscoveryGraph.jsx');
     assert.equal(pointAfterKey(-1, 'ArrowRight'), -0.9);

@@ -15,17 +15,20 @@ import {
 import { bookUrl, nameOf } from "../StudyPlan/course";
 import MathText from "../Quizzes/MathText";
 import { findLesson, isDone, lessonUrl, subjectUrl } from "./Trail";
+import {eventId} from "../../services/eventId";
+import RateStudy, {LessonTutor} from "./RateStudy";
 import Player from "./Player";
+import { PathLink, ReturnLink } from "./PathLinks";
 
 function Resources({ subject, lesson }) {
   const question = "اشرح لي درس " + lesson.label + " في مادة " + nameOf(subject) + " مع مثال من المنهاج.";
   return (
     <div className="lp-resources">
       {lesson.path && (
-        <Link to={lesson.path}>
+        <PathLink to={lesson.path}>
           <BookOpen size={18} />
-          الدرس التفاعلي
-        </Link>
+          {lesson.path.startsWith("/lesson/") ? "الكتاب التفاعلي" : "الدرس التفاعلي"}
+        </PathLink>
       )}
       <a href={bookUrl(subject.id)} target="_blank" rel="noreferrer">
         <ArrowUpRight size={18} />
@@ -159,10 +162,12 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
     stage = useRef(null);
   const session = useRef(null);
   const isQuiz = lesson.questions?.length > 0;
+  const rate = lesson.id === "math-u1-l1";
   const ready = lesson.practice && (!lesson.video || lesson.video.completed);
   const next = findLesson(subject, subject.nextId);
   const done = isDone(lesson);
   const locked = lesson.state === "locked";
+  const readingReview = useRef(eventId());
   const [focusKey, requestFocus] = useState(0);
 
   function pulse(kind, position) {
@@ -277,6 +282,10 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                 </small>
               </>
             )}
+            {rate && <>
+              <button aria-pressed={phase==="exam"} disabled={busy} onClick={()=>choose("exam")}><ListChecks/>أسئلة وزارية</button>
+              <button aria-pressed={phase==="summary"} disabled={busy} onClick={()=>choose("summary")}><BookOpen/>تلخيص الدرس للمراجعة</button>
+            </>}
             <Resources {...{ lesson, subject }} />
           </aside>
           <section className="lp-stage" ref={stage} tabIndex={-1} aria-label="نشاط الدرس">
@@ -293,7 +302,10 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
             )}
             <div hidden={phase !== "intro"}>
               {lesson.video ? (
-                <Player {...{ player, save, pulse }} video={lesson.video} label={lesson.label} />
+                <div className="rate-columns">
+                  <Player {...{ player, save, pulse }} video={lesson.video} label={lesson.label} />
+                  {rate && phase==="intro" && <LessonTutor activity="video" />}
+                </div>
               ) : (
                 <div className="lp-reading">
                   <BookOpen size={42} />
@@ -303,9 +315,9 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                     الوزارة.
                   </p>
                   {lesson.path ? (
-                    <Link className="lp-btn" to={lesson.path}>
-                      افتح الدرس
-                    </Link>
+                    <PathLink className="lp-btn" to={lesson.path}>
+                      {lesson.path.startsWith("/lesson/") ? "افتح الكتاب التفاعلي" : "افتح الدرس"}
+                    </PathLink>
                   ) : (
                     <a className="lp-btn" href={bookUrl(subject.id)} target="_blank" rel="noreferrer">
                       افتح الكتاب <ArrowUpRight size={18} />
@@ -320,7 +332,11 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                     لا يتوفّر اختبار لهذا الدرس. تُسجَّل القراءة حسب إفادتك دون منح نقاط أو إثبات الإتقان.
                   </p>
                   {lesson.reported ? (
-                    <strong>سجّلت قراءة هذا الدرس</strong>
+                    <>
+                      <strong>سجّلت قراءة هذا الدرس</strong>
+                      <p>استرجع الملخص وحل أسئلة الكتاب وراجع أخطاءك. مراجعاتك المسجّلة · {lesson.readingReviews || 0}</p>
+                      <button className="lp-btn" disabled={busy} onClick={()=>submit({kind:"reviewReading",attemptId:readingReview.current})}>أنهيت مراجعة الدرس</button>
+                    </>
                   ) : (
                     <button
                       className="lp-btn"
@@ -334,7 +350,8 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                 </div>
               )}
             </div>
-            {phase !== "intro" &&
+            {rate && ["summary","exam"].includes(phase) && <RateStudy phase={phase}/>}
+            {["quiz","practice"].includes(phase) &&
               (feedback ? (
                 <Feedback {...{ lesson, feedback }} kind={phase} retry={() => choose(phase)} />
               ) : (
@@ -349,9 +366,9 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                   <ArrowLeft size={17} />
                 </Link>
               ) : done ? (
-                <Link className="lp-btn" to={subjectUrl(subject.id)}>
-                  مسار المادة
-                </Link>
+                <ReturnLink className="lp-btn" to={subjectUrl(subject.id)} focus={lesson.id}>
+                  العودة إلى مسار {nameOf(subject)}
+                </ReturnLink>
               ) : (
                 isQuiz &&
                 (phase === "intro" || (phase === "practice" && feedback)) && (

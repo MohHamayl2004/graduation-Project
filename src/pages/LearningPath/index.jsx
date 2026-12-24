@@ -8,6 +8,7 @@ import { streamLabel } from "../../../shared/academicStreams";
 import { nameOf } from "../StudyPlan/course";
 import { SubjectList, Trail, findLesson, subjectUrl, isDone } from "./Trail";
 import Lesson from "./Lesson";
+import { ReturnLink } from "./PathLinks";
 import "./path.css";
 
 function Milestones({ data }) {
@@ -84,7 +85,7 @@ function Progression({ auth }) {
   }, [request, attempt]);
 
   useEffect(() => {
-    if (top.current) top.current.scrollTop = 0;
+    if (top.current && (!subjectId || lessonId)) top.current.scrollTop = 0;
     announce("");
   }, [lessonId, subjectId]);
 
@@ -125,11 +126,12 @@ function Progression({ auth }) {
     <main ref={top} className="lp-main" dir="rtl">
       <div className="lp-wrap">
         <nav className="lp-nav" aria-label="التنقل بين الدروس">
-          {subjectId || lessonId ? (
-            <Link to={lesson && subject ? subjectUrl(subject.id) : "/lectures"}>
-              <ArrowRight size={18} />
-              {lesson && subject ? nameOf(subject) : "دروسي"}
-            </Link>
+          {lesson && subject ? (
+            <ReturnLink className="lp-return" to={subjectUrl(subject.id)} focus={lesson.id}>
+              <ArrowRight size={18} /> العودة إلى مسار {nameOf(subject)}
+            </ReturnLink>
+          ) : subjectId || lessonId ? (
+            <Link to="/lectures"><ArrowRight size={18} /> دروسي</Link>
           ) : (
             <span>الصف الثاني عشر · {streamLabel(auth.user.stream)}</span>
           )}
@@ -183,7 +185,7 @@ function Progression({ auth }) {
             {lesson ? (
               <Lesson key={lesson.id} {...{ lesson, unit, subject, request, save, celebration }} />
             ) : subject ? (
-              <Trail key={subject.id} subject={subject} nextId={data.nextId} />
+              <Trail owner={auth.user._id || auth.user.id} key={subject.id} subject={subject} nextId={data.nextId} />
             ) : (
               <SubjectList {...data} />
             )}

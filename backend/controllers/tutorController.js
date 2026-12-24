@@ -9,6 +9,7 @@ import { chatDto, chatSummaryDto } from "../services/tutorChatService.js";
 import { relayTutorStream } from "../services/tutorRelay.js";
 import { createTutorImage, imageEnabled, rasterType } from "../services/tutorImage.js";
 import { validateBoard } from "../services/tutorBoard.js";
+import { tutorPrompt } from "../services/focusedStudy.js";
 import { validateChatInput, validateMessageInput } from "../validation/tutorValidation.js";
 
 const TIMEOUT = { code: "AI_TIMEOUT", message: "استغرق الجواب وقتاً أطول من المسموح. حاول مرة ثانية." };
@@ -69,6 +70,7 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
 
   const streamMessage = asyncHandler(async (req, res) => {
     const { content } = validateMessageInput(req.body);
+    const questionWithContext = await tutorPrompt(req.user, req.body.studyContext, content);
     const ownerId = req.user._id;
     const chat = await chats.findOwnChat(ownerId, req.params.chatId);
     const busyKey = String(ownerId);
@@ -102,7 +104,7 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
       try {
         upstream.signal.throwIfAborted();
         const profile = { grade: req.user.grade, stream: req.user.stream };
-        if (isStudyQuestion(content)) {
+        if (!req.body.studyContext && isStudyQuestion(content)) {
           const answer = await insights(req.user, content);
           upstream.signal.throwIfAborted();
           events = [
@@ -111,7 +113,7 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
             { type: "done", answer, refused: false },
           ];
         } else {
-          events = await openStream({ question: content, history, profile, previousLesson, signal: upstream.signal });
+          events = await openStream({ question: questionWithContext, history, profile, previousLesson, signal: upstream.signal });
         }
       } catch (error) {
         const failure = upstream.signal.aborted ? upstream.signal.reason : error;
