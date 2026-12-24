@@ -3,7 +3,14 @@
 .qz-frac { display: inline-flex; flex-direction: column; align-items: center; margin: 0 .2em; vertical-align: middle; line-height: 1.25; font-size: .92em; }
 .qz-num { padding: 0 .25em .08em; border-bottom: 1.5px solid currentColor; }
 .qz-den { padding: .08em .25em 0; }
-.qz-sub { font-size: .7em; }
+.qz-sub { font-size: .7em; unicode-bidi: isolate; }
+.qz-sup { font-size: .7em; top: 0; vertical-align: super; line-height: 0; unicode-bidi: isolate; }
+.qz-root { display: inline-flex; align-items: stretch; vertical-align: middle; line-height: 1.35; }
+.qz-root-sign { flex: none; align-self: stretch; width: .55em; height: auto; min-height: 1.2em; overflow: visible; }
+.qz-root-sign path { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.qz-root-index { align-self: flex-start; margin-inline-end: -.25em; font-size: .6em; line-height: 1; }
+.qz-root-body { padding: 0 .15em; border-top: 1.5px solid currentColor; }
+.qz-cases { display: inline-flex; flex-direction: column; margin: 0 .25em; padding-inline-start: .6em; border-inline-start: 2px solid currentColor; border-radius: .5em; vertical-align: middle; line-height: 1.9; }
 .qz-stem { font-size: 1.25rem; font-weight: 700; line-height: 2.1; color: var(--color-ink, #182522); }
 @media (min-width: 640px) { .qz-stem { font-size: 1.45rem; } }
 .qz-rule { padding: .5rem .8rem; border-radius: .6rem; background: #f3faf6; color: #0b4d36; font-size: .95rem; }
@@ -54,3 +61,15 @@
 .qz-review .is-wrong { background: #fef2f2; color: #991b1b; }
 .qz-card { display: block; border-radius: .5rem; }
 .qz-card:focus-visible { outline: 3px solid #22c96b55; outline-offset: 2px; }
+
+/* Ministry exam questions: one lesson's sets, then its written questions. */
+.qz-set { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 56px; padding: .75rem 1.1rem; border: 1.5px solid #dcece2; border-radius: .85rem; background: #fff; font-weight: 700; color: #182522; }
+.qz-set:hover { border-color: #9fd6b6; background: #f6fbf8; }
+.qz-set:focus-visible { outline: 3px solid #22c96b55; outline-offset: 2px; }
+.qz-set small { font-weight: 500; color: #586e61; }
+.qz-written { padding: 1.1rem 1.25rem; border: 1.5px solid #dcece2; border-radius: .85rem; background: #fff; }
+.qz-written-stem { font-size: 1.12rem; font-weight: 600; line-height: 2; color: #182522; }
+.qz-figure { display: block; width: min(100%, 320px); margin: .75rem auto; }
+.qz-answer { margin-top: .75rem; padding: .75rem 1rem; border: 1px dashed #9fd6b6; border-radius: .75rem; background: #f8fcf9; }
+.qz-answer strong { color: #0b4d36; }
+.qz-note { margin-top: .4rem; font-size: .92rem; color: #8a5a12; }

@@ -5,6 +5,8 @@
 //
 // Math markup: {num|den} is a fraction, _{x} a subscript.
 
+import { ministryQuizzes } from "./ministryUnitOne.js";
+
 export const rateOfChangeQuiz = {
   id: "rate-of-change",
   title: "متوسط التغير",
@@ -88,4 +90,5 @@ export const rateOfChangeQuiz = {
   ]
 };
 
-export const quizzes = [rateOfChangeQuiz];
+// Every quiz the site shows; the API grades from this same list.
+export const quizzes = [rateOfChangeQuiz, ...ministryQuizzes];

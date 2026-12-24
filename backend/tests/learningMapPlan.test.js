@@ -195,3 +195,16 @@ test(
     assert.ok(!changed.plan.sessions.some((s) => s.id === "physics-u1-l1"));
   },
 );
+
+test("Ministry quiz answers count for their lesson, once per question", async () => {
+  const { learningEvidence } = await import("../services/learningMapPlan.js");
+  const { subjectsFor } = await import("../../shared/learningMap.js");
+  const answer = (correct) => [{ questionId: "q1", choice: "أ", correct }];
+  const { mastery } = learningEvidence(subjectsFor("scientific"), [], [
+    { quizId: "ministry-1-3-1", answers: answer(true) },
+    { quizId: "ministry-1-3-1", answers: answer(false) },
+    { quizId: "no-such-quiz", answers: answer(true) },
+  ], []);
+  assert.deepEqual(Object.keys(mastery), ["math-u1-l3"]);
+  assert.equal(mastery["math-u1-l3"].answered, 1);
+});

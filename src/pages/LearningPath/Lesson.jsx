@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Trophy,
 } from "lucide-react";
+import { ministryLessons, ministryUrl } from "../../data/quizzes/ministryUnitOne";
 import { bookUrl, nameOf } from "../StudyPlan/course";
 import MathText from "../Quizzes/MathText";
 import { findLesson, isDone, lessonUrl, subjectUrl } from "./Trail";
@@ -22,12 +23,19 @@ import { PathLink, ReturnLink } from "./PathLinks";
 
 function Resources({ subject, lesson }) {
   const question = "اشرح لي درس " + lesson.label + " في مادة " + nameOf(subject) + " مع مثال من المنهاج.";
+  const exams = ministryLessons.find((l) => l.sets[0].studyLessonId === lesson.id);
   return (
     <div className="lp-resources">
       {lesson.path && (
         <PathLink to={lesson.path}>
           <BookOpen size={18} />
           {lesson.path.startsWith("/lesson/") ? "الكتاب التفاعلي" : "الدرس التفاعلي"}
+        </PathLink>
+      )}
+      {exams && (
+        <PathLink to={ministryUrl(exams.lesson)}>
+          <ListChecks size={18} />
+          أسئلة وزارية سابقة
         </PathLink>
       )}
       <a href={bookUrl(subject.id)} target="_blank" rel="noreferrer">
