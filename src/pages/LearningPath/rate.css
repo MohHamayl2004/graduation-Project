@@ -21,3 +21,17 @@
 .rate-columns .tutor-display-math {display:block}
 .rate-columns .katex {font-size:1.09em}
 @media(min-width:1180px){.rate-columns:has(.rate-tutor[open]) {grid-template-columns:minmax(0,1fr) minmax(235px,30%)}}
+
+.rate-source{display:block;width:100%;background:white;border:1px solid #d5e7dd;border-radius:14px;color:#07513f;padding:10px;cursor:zoom-in}
+.rate-source img{width:100%;height:auto}
+.rate-zoom{margin:auto;width:96vw;max-width:96vw;background:white;padding:12px;border-radius:16px}
+.rate-zoom::backdrop{background:#092921aa}
+.rate-zoom div{overflow:auto;max-height:70vh;max-height:70dvh}
+.rate-zoom img{width:max(980px,100%);max-width:none}
+.rate-filters{display:flex;flex-wrap:wrap;gap:10px;margin-block:12px}
+.rate-filters label{display:grid;flex:1 1 120px;min-width:0}
+.rate-filters select{min-height:44px}
+.rate-study fieldset{min-width:0}
+.rate-study .tutor-composer-shell{flex-wrap:wrap}
+.rate-study .tutor-rich-input{min-width:0;width:100%;min-height:90px}
+.rate-study .math-menu-panel{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));max-height:35vh;overflow:auto}

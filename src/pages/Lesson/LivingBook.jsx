@@ -2,7 +2,7 @@ import FinishLesson from "./FinishLesson";
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as StPageFlip from 'page-flip';
-import BookNavigation from './BookNavigation';
+import BookNavigation,{BookPlan} from './BookNavigation';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import '../../i18n';
@@ -319,7 +319,7 @@ export default function LivingBook({ book }) {
               <span>الكتاب الأصلي</span>
             </a>
           </div>
-        </header>
+        </header><BookPlan code={book.id}/>
         <main>
           <p className="living-edition">
             الرياضيات · الوحدة الأولى <span>نسخة تفاعلية من صفحات الكتاب ٤–٨</span>

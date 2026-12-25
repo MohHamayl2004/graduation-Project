@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     base: env.NIPRAS_BASE_PATH || "/",
     plugins: [react()],
     server: {
-      fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/backend/data/rateExam.json", "**/output/pdf/**", "**/.local/**"] },
+      fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/backend/data/rateExam.json","**/backend/data/mathBank.json","**/scripts/import_math_pdf.py","**/backend/data/mathAnswers.json", "**/output/pdf/**", "**/.local/**"] },
       host: "127.0.0.1", proxy,
       watch: { ignored: ["**/.agents/**", "**/.local/**", "**/.worktrees/**", "**/graphify-out/**", "**/.tmp*/**", "**/.codex/**"] }
     },

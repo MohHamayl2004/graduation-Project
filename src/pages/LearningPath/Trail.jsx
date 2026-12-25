@@ -6,7 +6,6 @@ import {
   BookOpen,
   Check,
   CirclePlay,
-  LockKeyhole,
   Star,
   RotateCcw,
   Flag,
@@ -16,8 +15,7 @@ import SubjectArt from "../StudyPlan/SubjectArt";
 import { colors, nameOf } from "../StudyPlan/course";
 
 const states = {
-  available: ["متاح", CirclePlay],
-  locked: ["مغلق", LockKeyhole],
+  available: ["لم يبدأ", CirclePlay],
   in_progress: ["قيد التقدّم", BookOpen],
   completed: ["مكتمل", Check],
   mastered: ["متقن", Star],
@@ -32,7 +30,7 @@ function overview(subject, nextId) {
   const completed = lessons.filter(isDone).length;
   const current =
     findLesson(subject, subject.nextId || nextId) ||
-    lessons.find((l) => l.state !== "locked" && !isDone(l)) ||
+    lessons.find((l) => !isDone(l)) ||
     lessons[0];
   const unit = subject.units.find((u) => u.lessons.includes(current));
   const minutes = lessons
@@ -101,10 +99,9 @@ function Nodes({ unit, current }) {
   return (
     <ol className="lp-nodes">
       {unit.lessons.map((lesson, i) => {
-        const [title, Icon] = states[lesson.state] || states.locked;
+        const [title, Icon] = states[lesson.state] || states.available;
         const x = offsets[i % 4],
           next = offsets[(i + 1) % 4];
-        const locked = lesson.state === "locked";
         const label = lesson.reported ? "مكتمل · قراءة حسب إفادتك" : title;
         const content = (
           <>
@@ -134,20 +131,14 @@ function Nodes({ unit, current }) {
                 />
               </svg>
             )}
-            {locked ? (
-              <button className="lp-stop" data-testid={"path-lesson-" + lesson.id} disabled>
-                {content}
-              </button>
-            ) : (
-              <PathLink
-                className="lp-stop"
-                to={lessonUrl(lesson.id)}
-                aria-current={current?.id === lesson.id ? "step" : undefined}
-                data-testid={"path-lesson-" + lesson.id}
-              >
-                {content}
-              </PathLink>
-            )}
+            <PathLink
+              className="lp-stop"
+              to={lessonUrl(lesson.id)}
+              aria-current={current?.id === lesson.id ? "step" : undefined}
+              data-testid={"path-lesson-" + lesson.id}
+            >
+              {content}
+            </PathLink>
           </li>
         );
       })}
@@ -192,7 +183,7 @@ export function Trail({ subject, nextId, owner }) {
             <ArrowLeft size={17} />
           </PathLink>
         )}
-        <p>أتمّ أنشطة الدرس المطلوب لفتح الدرس التالي. تبقى الدروس السابقة متاحة للمراجعة.</p>
+        <p>تابع بالترتيب المقترح، أو اختر الدرس الذي تريد دراسته.</p>
         <Link to="/study-plan">تعديل نقطة البداية</Link>
       </aside>
       <section className="lp-units" aria-label="وحدات المادة">

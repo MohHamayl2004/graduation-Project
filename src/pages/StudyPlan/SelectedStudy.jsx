@@ -1,7 +1,9 @@
 import {useEffect,useRef,useState} from "react";
-import {Link} from "react-router-dom";
+import {steps,resolveStep,overview} from "../../../shared/planSteps";
+import {preference,follow,chosen} from "./PlanStrip";
+import {useLocation,Link} from "react-router-dom";
 import {X} from "lucide-react";
-import {focusCatalog,buildFocus,complete,selectionEstimate} from "../../../shared/focusedPlan";
+import {examGroup,focusCatalog,buildFocus,complete,selectionEstimate} from "../../../shared/focusedPlan";
 import {localDate} from "../../../shared/learningMap";
 import {addDays,studySlotError,validDate} from "../../../shared/studyPlanRules";
 import {eventId} from "../../services/eventId";
@@ -81,24 +83,68 @@ function Availability({form,change}){
   </>;
 }
 
-export function SelectedPlans({data,linkDay,refresh}){
+function ExamUpgrade({plan,data,request,reload}){
+  const [count,setCount]=useState(3),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [preview,show]=useState(null);
+  const lesson=plan.sessions.find(s=>data.bank?.[s.lessonId]&&(!plan.sessions.some(t=>t.lessonId===s.lessonId&&t.activities.some(a=>a.numbers))||s.activities.some(a=>a.numbers?.some(n=>!data.bank[s.lessonId].includes(n)))));
+  if(!lesson)return null;
+  if(!data.bank[lesson.lessonId].length)return <p>لا توجد أسئلة بديلة منشورة حاليًا.</p>;
+  const existing=plan.sessions.filter(s=>s.lessonId===lesson.lessonId).flatMap(s=>s.activities.flatMap(a=>a.numbers||[]));
+  if(existing.length&&existing.every(n=>data.bank[lesson.lessonId].includes(n)))return null;
+  async function submit(confirm){
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      const result=await request("/plans/"+plan._id+"/exams",{count,confirm,lessonId:lesson.lessonId});
+      if(confirm){show(null);reload()}else show(result);
+    }catch(e){setError(e.message);show(null)}finally{setBusy(false)}
+  }
+  return <details><summary>{existing.length?"إصلاح الأسئلة غير المتاحة":"إضافة أسئلة وزارية لخطتي"}</summary>
+    {!existing.length&&<ExamCount value={count} set={v=>{setCount(v);show(null)}}/>}
+    <button disabled={busy} className="map-link" onClick={()=>submit(null)}>معاينة المجموعة</button>
+    {error&&<p role="alert">{error}</p>}
+    {preview&&<><b>{preview.lesson} · {preview.when} · {preview.extra} دقيقة إضافية</b>
+      {preview.prompts.map((text,i)=><p key={i}>{preview.missing[i]?"بدل "+preview.missing[i]+" · ":""}س{preview.numbers[i]} · {text}</p>)}
+      <button disabled={busy} className="map-primary" onClick={()=>submit(preview)}>تأكيد التعديل</button></>}
+  </details>;
+}
+function ExamCount({value,set}){
+ return <label>عدد الأسئلة الوزارية <select value={value} onChange={e=>set(Number(e.target.value))}>
+ {Array.from({length:8},(_,i)=><option key={i} value={i+1}>{i+1} · {(i+1)*4} دقيقة</option>)}
+ </select></label>;
+}
+
+export function SelectedPlans({data,linkDay,refresh,store,remove,request,reload}){
+  const {search}=useLocation();
+  const [active,setActive]=useState("");
+  const target=resolveStep(data.plans.flatMap(p=>steps(p,data)),new URLSearchParams(search));
+  useEffect(()=>{
+    if(target)document.getElementById(target.query)?.scrollIntoView({block:"center"});
+  },[search,data]);
   return data.plans.map((plan,i)=>{
     const weekly=plan.form.type==="weekly";
     const dates=[...new Set(plan.sessions.map(s=>s.date))];
-    const done=plan.form.lessonIds.filter(id=>complete(data.states[id])).length;
-    return <details className="pick-saved" key={plan._id} open={i===0}>
-      <summary>خطة {weekly?"أسبوعية":plan.form.parentWeeklyId?"يومية مرتبطة":"يومية"} · {plan.form.periodStart} · مكتمل {done} من {plan.form.lessonIds.length}</summary>
+    const rows=steps(plan,data);
+    const selected=((data.plans.some(x=>x._id===active)&&active)||chosen(store,data.plans)?._id)===plan._id;
+    const current=target&&rows.find(r=>r.query===target.query);
+    return <details className="pick-saved" key={plan._id} open={target?!!current:i===0}>
+      <summary>خطة {weekly?"أسبوعية":plan.form.parentWeeklyId?"يومية مرتبطة":"يومية"} · {plan.form.periodStart} · {overview(rows).percent}٪ مكتمل</summary>
+      {store&&<><button className="map-link" disabled={selected} onClick={()=>{follow(store,plan._id);setActive(plan._id)}}>{selected?"✓ خطتي المتابعة":"متابعة هذه الخطة"}</button>
+      <button className="map-link" onClick={()=>remove(plan)}>حذف الخطة</button></>}
+      {request&&<ExamUpgrade {...{plan,data,request,reload}}/>}
       {plan.form.examDate&&<p>الامتحان · {plan.form.examDate}</p>}
       {refresh && data.personalizedAt && plan.personalizedAt!==data.personalizedAt && <button className="map-link" onClick={()=>refresh(plan)}>تحديث توزيع الأنشطة حسب تفضيلاتي</button>}
       {dates.map(date=><section key={date}>
         <h3>{dayName(date)}</h3>
         {plan.sessions.filter(s=>s.date===date).map((s,j)=>{
           const state=data.states[s.lessonId],review=s.review||complete(state);
-          return <article key={j}>
-            <small>{s.subjectTitle} · {s.unitTitle} · {s.review?"مراجعة":"دراسة"} · {status(state)}</small>
+          const group=rows.filter(r=>r.s===s&&!r.rest);
+          const start=group.find(r=>!r.done&&!r.lock)||group.find(r=>!r.done)||group[0];
+          return <article key={j} id={current?.s===s?current.query:undefined}>
+            <small>{s.subjectTitle} · {s.unitTitle} · {s.review?"مراجعة":"دراسة"} · {s.review?(group.every(r=>r.done)?"مراجعة مكتملة":"مراجعة مطلوبة"):status(state)}</small>
             <h4>{s.lessonTitle} · {s.minutes} دقيقة {s.start&&<bdi>{s.start} – {s.end}</bdi>}</h4>
-            <details><summary>الأنشطة المطلوبة</summary>{s.activities.map(a=><p key={a.id}><b>{a.title} · {a.minutes} د</b> {a.guidance}</p>)}</details>
-            <Link className="map-primary" to={"/lectures?lesson="+encodeURIComponent(s.lessonId)}>{review||state==="revision"?"راجع":state==="in_progress"?"تابع":"ابدأ"}</Link>
+            <details open={current?.s===s}><summary>الأنشطة المطلوبة</summary>{group.map(({a,done,lock,url})=><p key={a.id}>{lock?<span>🔒 {a.title} · {lock}</span>:<Link className="map-link" to={url}>{done?"✓ ":""}{a.title} · {a.minutes} د</Link>} {a.guidance}</p>)}</details>
+            {start.lock?start.lock:<Link className="map-primary" to={start.url}>{review||state==="revision"?"راجع":state==="in_progress"?"تابع":"ابدأ"}</Link>}
             {plan.breaks.filter(b=>b.date===date&&b.start===s.end).map(b=><p key={b.start}>استراحة · {b.minutes} دقائق</p>)}
           </article>
         })}
@@ -111,6 +157,8 @@ export function SelectedPlans({data,linkDay,refresh}){
 export default function SelectedStudy({user,children,legacy,assessment,subjects}){
   const {request,reload,error,data}=useSelectedStudy();
   const store="nipras.pick."+ (user._id||user.id)+"."+user.stream;
+  const adviceKey=store+".advice";
+  const [expanded,expand]=useState(()=>{try{return JSON.parse(localStorage.getItem(adviceKey))??matchMedia("(min-width:961px)").matches}catch{return false}});
   const catalog=focusCatalog(user.stream);
   const [form,setForm]=useState(()=>{
     try{
@@ -138,14 +186,16 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
   const selected=catalog.flatMap(s=>s.lessons).filter(l=>form.lessonIds.includes(l.id));
   const input={...form,availability:form.slots.map(s=>({...s,date:form.periodStart}))};
   const estimate=selectionEstimate(form.lessonIds,user.stream,data?.states,assessment);
+  const groups=Object.fromEntries(selected.filter(l=>data?.bank?.[l.id]?.length).map(l=>[l.id,examGroup(data.bank[l.id],data.reports[l.id].history,form.examCount)]));
   let review,reason="";
-  try{review=buildFocus(input,user.stream,data?.states,assessment);reason=review.reason}
+  try{review=buildFocus(input,user.stream,data?.states,assessment,groups);reason=review.reason}
   catch(e){reason=e.message}
   async function send(plan){
     if(busy)return;
     setBusy(true);setMessage("");
     try{
-      await request(plan?"/plans/"+plan._id+"/preferences":"/plans",plan?{}:{form:input,eventId:submitKey.current});
+      const result=await request(plan?"/plans/"+plan._id+"/preferences":"/plans",plan?{}:{form:input,eventId:submitKey.current});
+      if(!plan)follow(preference(user),chosen(preference(user),data.plans)?._id||result.plan._id);
       reload();setMessage(plan?"تحدّث توزيع الأنشطة فقط.":"حُفظت الخطة.");
       if(!plan){setGenerated(true);saved.current.scrollIntoView({block:"start"})}
     }catch(e){setMessage(e.message)}
@@ -159,23 +209,30 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
         {catalog.map(s=><button key={s.id} disabled={!!form.parentWeeklyId} className="map-link" onClick={()=>setSubject(s)}>{s.title} · {s.lessons.filter(l=>form.lessonIds.includes(l.id)).length} · تعديل</button>)}
         {form.parentWeeklyId&&<button className="map-link" onClick={()=>change({...empty(),parentWeeklyId:null})}>خطة مستقلة</button>}
         <p>{selected.map(l=>l.label).join("، ")||"افتح مادة وحدّد الدروس اللي بدك تدرسها."}</p>
+        {Object.keys(groups).length>0&&<ExamCount value={form.examCount??review?.form.examCount??3} set={examCount=>change({examCount})}/>}
         {selected.length>0&&<Availability form={form} change={change}/>}
       </div>
       <aside className="pick-card plan-advice">
-        <details open><summary>خلّينا نضبط خطتك</summary>
+        <details open={expanded} onToggle={e=>{expand(e.currentTarget.open);try{localStorage.setItem(adviceKey,JSON.stringify(e.currentTarget.open))}catch{}}}>
+          <summary>خلّينا نضبط خطتك · {!selected.length?"ابدأ باختيار الدروس":reason?"تحتاج تعديلًا":review?.tips.some(t=>/الحمل|اخترت/.test(t))?"الوقت كافٍ والتوزيع يحتاج تحسينًا":"مناسبة"}{selected.length>0&&" · "+(review?.minutes??estimate.minutes)+" د دراسة"}</summary>
           {!review&&selected.length>0&&<p>الوقت المطلوب تقديريًا · {estimate.minutes} دقيقة دراسة</p>}
           {!review&&estimate.lessons.some(l=>l.review)&&<p>أنهيت هذا الدرس سابقًا؛ جرّب أسئلة إضافية لتثبيت الفكرة.</p>}
           {review&&<><p>المتاح · {review.available===null?"ميزانية مفتوحة":review.available+" دقيقة"}</p>
-          <p>المطلوب · {review.minutes} دقيقة دراسة{review.breaks.length?" و"+review.breaks.length*5+" دقائق راحة":""}</p>
-          {review.tips.map(t=><p key={t}>{t}</p>)}</>}
+          <p>المطلوب · {review.minutes} دقيقة دراسة{review.breaks.length?" و"+review.breaks.reduce((sum,b)=>sum+b.minutes,0)+" دقائق راحة":""}</p>
+          {review.tips.filter(t=>!t.startsWith("خطتك قابلة")).map(t=><p key={t}>{t}</p>)}</>}
         </details>
         {error&&<button className="map-link" onClick={reload}>{error} · إعادة المحاولة</button>}
         {reason&&<p role="status">{selected.length?reason:"اختر درسًا على الأقل."}</p>}
-        <button className="map-primary" disabled={!data||!!reason||busy||generated} onClick={()=>send()}>{busy?"جارٍ الحفظ…":generated?"✓ حُفظت الخطة":"توليد الخطة"}</button>
+        <button className="map-primary" disabled={!data||!!error||!!reason||busy||generated} onClick={()=>send()}>{busy?"جارٍ الحفظ…":generated?"✓ حُفظت الخطة":data?.plans.length?"إعادة التوليد كخطة جديدة":"توليد الخطة"}</button>
+        <button className="map-link" onClick={()=>section.current.querySelector(".pick-card button:not(:disabled)")?.focus()}>تعديل الاختيارات</button>
       </aside>
       <div className="pick-results" ref={saved}>
         <p role="status">{message}</p>
-        {data&&<SelectedPlans data={data} refresh={send} linkDay={(plan,date)=>{
+        {data&&<SelectedPlans request={request} reload={reload} data={data} store={preference(user)} remove={async plan=>{
+          if(busy||!confirm("حذف هذه الخطة؟ سيبقى تقدّم الدروس محفوظًا."))return;
+          setBusy(true);
+          try{await request("/plans/"+plan._id+"/remove",{});reload();change({})}catch(e){setMessage(e.message)}finally{setBusy(false)}
+        }} refresh={send} linkDay={(plan,date)=>{
           change({...empty(),periodStart:date,goal:plan.form.goal,examDate:plan.form.examDate||"",parentWeeklyId:plan._id,lessonIds:plan.sessions.filter(s=>s.date===date).map(s=>s.lessonId)});
           section.current.scrollIntoView();
         }}/>}

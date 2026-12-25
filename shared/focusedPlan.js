@@ -44,9 +44,35 @@ export function selectionEstimate(ids, stream, states = {}, assessment = null) {
   });
   return { lessons, result, minutes: lessons.reduce((n,l)=>n+l.minutes,0) };
 }
-export function buildFocus(input, stream, states = {}, assessment = null) {
+export function examGroup(bank,history,count=3){
+  if(!Number.isInteger(count)||count<1||count>8)throw new Error("اختر من سؤال إلى ثمانية أسئلة.");
+  const priority=n=>history[n]?.last.correct===false?0:!history[n]?1:2;
+  return [...new Set(bank)].sort((a,b)=>priority(a)-priority(b)).slice(0,count);
+}
+export function buildFocus(input, stream, states = {}, assessment = null, groups = {}) {
+  let result=allocateFocus(input,stream,states,assessment,groups);
+  const id=Object.keys(groups)[0];
+  if(input.examCount==null && id){
+    for(let n=groups[id].length-1;result.reason&&n>0;n--){
+      result=allocateFocus(input,stream,states,assessment,Object.fromEntries(Object.entries(groups).map(([key,v])=>[key,v.slice(0,n)])));
+    }
+  }
+  return result;
+}
+function allocateFocus(input,stream,states,assessment,groups){
   const form = normalizeStudyPlan(input, selectionRows(stream));
   const {lessons,result} = selectionEstimate(form.lessonIds,stream,states,assessment);
+  for(const l of lessons){
+    const numbers=groups[l.lessonId];
+    if(!numbers?.length)continue;
+    const minutes=numbers.length*4;
+    l.activities.splice(l.activities.findIndex(a=>a.id==="practice")+1,0,{
+      id:"exam",title:"أسئلة وزارية · "+numbers.length+" أسئلة",minutes,numbers,
+      guidance:"اعتمد محاولتك قبل مراجعة الحل."
+    });
+    l.minutes+=minutes;
+  }
+  form.examCount=Object.values(groups)[0]?.length;
   const schedule = schedulePrepared(form, lessons, result);
   if (form.type === "weekly") {
     const capacities = form.studyDays.map(date => input.budgets?.[date] ?? null);
@@ -83,9 +109,10 @@ export function buildFocus(input, stream, states = {}, assessment = null) {
   if (missing && form.type === "weekly" && days < 7)
     tips.push("تبقّى " + missing + " دقيقة بلا مكان. زد ميزانية يوم دراسي أو حوّل يوم راحة متاحًا إلى دراسة.");
   if (!missing) tips.push("خطتك قابلة للتنفيذ. وزّعنا " + minutes + " دقيقة على " + new Set(schedule.sessions.map(s=>s.date)).size + " من الأيام المحددة.");
-  const deficit = form.type === "daily" ? Math.max(missing, minutes + Math.floor((minutes-1)/scheduleRules.maxContinuousMinutes)*scheduleRules.breakMinutes - available) : missing;
+  const deficit = form.type === "daily" ? Math.max(missing, minutes + Math.floor((minutes-1)/scheduleRules.maxContinuousMinutes)*scheduleRules.breakMinutes - available) : Math.max(0,minutes-(available??0));
   const reason = !missing ? "" : form.type === "weekly" && available >= minutes
     ? "لا تتسع الميزانيات لدرس كامل. زد ميزانية أحد الأيام أو قلّل الدروس."
     : "الوقت غير كافٍ. أضف " + deficit + " دقيقة لفترة مناسبة أو قلّل الدروس.";
+  if(missing&&Object.keys(groups).length)tips.unshift("زد وقت الدراسة أو قلّل عدد الأسئلة الوزارية. خصّص ٤ دقائق متصلة لكل سؤال.");
   return { form, sessions:schedule.sessions, breaks:schedule.breaks, available, minutes, tips, reason, reviews, days:schedule.days };
 }

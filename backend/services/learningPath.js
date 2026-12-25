@@ -1,3 +1,4 @@
+import {banks as examBanks,RATE} from "./focusedStudy.js";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
 import { unitLessons } from "./mathUnitCurriculum.js";
@@ -104,7 +105,7 @@ function weekKey(date) {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
-export function pathView({ subjects, plan, assigned = [], record, activity = {}, rules = {}, now = new Date() }) {
+export function pathView({ subjects, plan, record, activity = {}, rules = {}, now = new Date() }) {
   const { nodes = {}, grants = {}, xp = 0, badges = [] } = record || {};
   let nextId = null;
   const result = subjects.map(({ id, title, units, lessons }) => {
@@ -112,7 +113,7 @@ export function pathView({ subjects, plan, assigned = [], record, activity = {},
       0,
       lessons.findIndex((l) => l.id === plan?.starts?.[id]),
     );
-    let locked = false,
+    let suggested = false,
       i = 0;
     const weak = plan?.configurations?.[id]?.placement?.weakLessonIds || [];
     return {
@@ -143,15 +144,13 @@ export function pathView({ subjects, plan, assigned = [], record, activity = {},
             ? n.mastered
               ? "mastered"
               : "completed"
-            : locked && !assigned.includes(l.id)
-              ? "locked"
-              : needs
-                ? "revision"
-                : n.play || n.practice
-                  ? "in_progress"
-                  : "available";
-          if (!earlier && !completed && !locked) {
-            locked = true;
+            : needs
+              ? "revision"
+              : n.play || n.practice
+                ? "in_progress"
+                : "available";
+          if (!earlier && !completed && !suggested) {
+            suggested = true;
             if (!nextId || (plan?.starts?.[id] && !plan.starts[nextId.split("-")[0]])) nextId = l.id;
           }
           return {
@@ -159,6 +158,7 @@ export function pathView({ subjects, plan, assigned = [], record, activity = {},
             state,
             weak: needs,
             earlier,
+            resources: {summary:l.id===RATE, exams:!!examBanks.get(l.id)?.length},
             reported,
             reading: reported,
             pass,
@@ -166,8 +166,8 @@ export function pathView({ subjects, plan, assigned = [], record, activity = {},
             score: n.score ?? null,
             readingReviews: n.readingReviews?.length || 0,
             practice: !!n.practice,
-            questions: state === "locked" ? [] : publicItems(bank.quiz),
-            practiceQuestions: state === "locked" ? [] : publicItems(bank.practice),
+            questions: publicItems(bank.quiz),
+            practiceQuestions: publicItems(bank.practice),
           };
         }),
       })),
@@ -201,7 +201,6 @@ export function applyStep(ctx, id, input) {
   const unit = path.subjects.flatMap((s) => s.units).find((u) => u.lessons.some((l) => l.id === id));
   const lesson = unit?.lessons.find((l) => l.id === id);
   if (!lesson) throw new ApiError(404, "PATH_LESSON", "الدرس غير متاح لفرعك.");
-  if (lesson.state === "locked") throw new ApiError(409, "PATH_LOCKED", "أكمل المتطلبات السابقة أولًا.");
   const node = record.nodes[id] || {};
   const { kind, answers } = input || {};
   const grant = (kind, points, key = id) => {

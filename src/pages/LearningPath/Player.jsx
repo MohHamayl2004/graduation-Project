@@ -31,12 +31,12 @@ export default function Player({ video, save, pulse, player, label }) {
         report(el);
       }
     };
-  }, [player]);
+  }, [player,failed]);
 
   if (failed)
     return (
       <p className="lp-notice" role="alert">
-        تعذّر تحميل فيديو الدرس. تفقّد اتصالك وأعد المحاولة، أو راجع الكتاب.
+        تعذّر تحميل فيديو الدرس. تفقّد اتصالك وأعد المحاولة، أو راجع الكتاب. <button className="lp-btn" onClick={()=>setFailed(false)}>إعادة المحاولة</button>
       </p>
     );
   const watched = Math.floor(100 * video.watched);
