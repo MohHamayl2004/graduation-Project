@@ -6,6 +6,7 @@ test("library lists the math videos, the three textbook lessons with the full un
   assert.equal(subjects.length, 2);
   assert.equal(subjects[0].name, "الرياضيات");
   assert.deepEqual(subjects[0].videos.map((v) => v.to), ["/interactive/1-1-stickman", "/lectures/videos/lesson-20261117"]);
+  assert.deepEqual(subjects[0].boards.map((b) => b.to), ["/interactive/board/1-1-p1"]);
   assert.equal(subjects[0].lessons[0].to, "/lesson/1-1");
   assert.equal(subjects[0].lessons[0].title, "متوسط التغير");
   assert.deepEqual(subjects[0].lessons.map((item) => item.to), ["/lesson/1-1", "/lesson/1-2", "/lesson/1-3", "/math-unit", "/lesson-slides"]);

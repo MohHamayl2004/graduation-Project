@@ -36,12 +36,6 @@ function Resources({ subject, lesson }) {
           {lesson.path.startsWith("/lesson/") ? "الكتاب التفاعلي" : "الدرس التفاعلي"}
         </PathLink>
       )}
-      {lesson.id === "math-u1-l1" && (
-        <PathLink to="/interactive/board/1-1-p1">
-          <Presentation size={18} />
-          شرح السبورة
-        </PathLink>
-      )}
       {exams && (
         <PathLink to={ministryUrl(exams.lesson)}>
           <ListChecks size={18} />
@@ -286,6 +280,13 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
               </p>
             )}
             <div hidden={phase !== "intro"}>
+              {lesson.id === "math-u1-l1" && (
+                <div className="lp-board">
+                  <Presentation size={30} />
+                  <div><strong>شرح السبورة · الجزء الأول</strong><small>حصة بالصوت، والأستاذ بكتب وبسألك خطوة خطوة.</small></div>
+                  <PathLink className="lp-btn" to="/interactive/board/1-1-p1">ابدأ الحصة<ArrowLeft size={17} /></PathLink>
+                </div>
+              )}
               {lesson.video ? (
                 <div className="rate-columns">
                   <Player {...{ player, save, pulse }} video={lesson.video} label={lesson.label} />
