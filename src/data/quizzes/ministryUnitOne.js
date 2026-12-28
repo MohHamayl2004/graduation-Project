@@ -20,5 +20,5 @@ export const ministryLessons = [...new Set(ministryQuizzes.map((q) => q.lesson))
   return { lesson, title: sets[0].topic, sets, count: sets.reduce((n, q) => n + q.questions.length, 0) };
 });
 // «٩ أسئلة» but «٣٨ سؤالًا».
-export const questionCount = (n) => `${new Intl.NumberFormat("ar").format(n)} ${n % 100 >= 3 && n % 100 <= 10 ? "أسئلة" : "سؤالًا"}`;
+export const questionCount = (n) => `${new Intl.NumberFormat("ar-EG").format(n)} ${n % 100 >= 3 && n % 100 <= 10 ? "أسئلة" : "سؤالًا"}`;
 export const ministryUrl = (lesson) => `/quizzes?lesson=${lesson}`;

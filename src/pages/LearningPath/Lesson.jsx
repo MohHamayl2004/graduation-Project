@@ -11,6 +11,7 @@ import {
   ListChecks,
   MessageCircle,
   PencilLine,
+  Presentation,
   RotateCcw,
   Trophy,
 } from "lucide-react";
@@ -33,6 +34,12 @@ function Resources({ subject, lesson }) {
         <PathLink to={lesson.path+(window.location.search.includes("plan=")?window.location.search:"")}>
           <BookOpen size={18} />
           {lesson.path.startsWith("/lesson/") ? "الكتاب التفاعلي" : "الدرس التفاعلي"}
+        </PathLink>
+      )}
+      {lesson.id === "math-u1-l1" && (
+        <PathLink to="/interactive/board/1-1-p1">
+          <Presentation size={18} />
+          شرح السبورة
         </PathLink>
       )}
       {exams && (
