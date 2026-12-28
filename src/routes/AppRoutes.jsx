@@ -24,6 +24,7 @@ const MathUnit = lazy(() => import('../pages/MathUnit'));
 const Admin = lazy(() => import("../pages/Admin"));
 const Coupons = lazy(() => import("../pages/Admin/Coupons"));
 const InteractiveBook = lazy(() => import("../pages/InteractiveBook"));
+const BoardLesson = lazy(() => import("../pages/BoardLesson"));
 const loadingPage = <p role="status" className="p-8 text-center text-ink-muted">جاري تحميل الصفحة…</p>;
 
 const privatePage = (page) => (
@@ -62,6 +63,8 @@ export default function AppRoutes() {
       <Route path="/quizzes" element={privatePage(<Quizzes />)} />
       <Route path="/ai-tutor" element={privatePage(<AITutor />)} />
       <Route path="/interactive" element={privatePage(<InteractiveLesson />)} />
+      {/* No sign-in on the dev server, so the lesson opens without the API. */}
+      <Route path="/interactive/board/:code" element={import.meta.env.DEV ? <Suspense fallback={loadingPage}><BoardLesson /></Suspense> : privatePage(<BoardLesson />)} />
       <Route path="/interactive/:id" element={privatePage(<InteractiveLesson />)} />
       <Route path="/book/physics" element={privatePage(<InteractiveBook />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
