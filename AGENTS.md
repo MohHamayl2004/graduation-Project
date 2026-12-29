@@ -12,6 +12,14 @@ Rules:
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
 
+## Student voice assistant setup after checkout
+
+When a teammate asks you to pull, set up or run NIPRAS, check whether the local backend has a nonempty `GEMINI_API_KEY` and `NIPRAS_VOICE_ENABLED=true`. Check presence only. Never display the key or dump the environment. Follow the graphify rule above before inspecting project files.
+
+- If either setting is missing, tell the teammate in their language that voice chat needs local configuration. Point them directly to `backend/.env` and the two settings in the README. Ask them to paste the key they received privately into that file on their own device. Never ask for a key or an .env upload in chat.
+- Preserve existing database, login and other settings. If the file does not exist, use `backend/.env.example` as a starting point and explain which other required local settings still need values. Keep secrets out of Git, client code and logs.
+- When setting up the project, install the updated backend dependencies (including ws). Restart the local backend after configuration changes. If voice is unconfigured, continue with the rest of the site and report that voice is disabled. Do not make a billable request just to check configuration.
+
 ## Codex-led Gemini development
 
 - Codex is the lead architect, implementer for backend/contracts, reviewer and integrator. For future development requests, automatically delegate worthwhile focused frontend/React, CSS, responsive/RTL, GSAP, visual, interactive-book or frontend-performance subtasks to Gemini. Do trivial tasks locally. Workers never delegate further.
