@@ -1,4 +1,5 @@
-import {useEffect,useState} from "react";
+import {dayAgenda} from "../../../shared/dayAgenda";
+import {useEffect,useState,useRef} from "react";
 import {Link,useLocation} from "react-router-dom";
 import {useSelectedStudy} from "../../hooks/useSelectedStudy";
 import {localDate} from "../../../shared/learningMap";
@@ -36,16 +37,24 @@ function Move({row,reload,request}){
     <button disabled={busy}>تأكيد النقل</button><p role="alert">{error}</p>
   </form></details>
 }
+function Overdue({rows,item}){
+  const {search,key}=useLocation();
+  const section=useRef(null);
+  useEffect(()=>{
+    if(new URLSearchParams(search).get("view")==="overdue"){
+      section.current.open=true;
+      section.current.scrollIntoView({block:"center"});
+    }
+  },[search,key]);
+  return <details ref={section} className="day-late"><summary>متبقي من الأيام السابقة · {rows.length}</summary><div className="bank-list">{rows.map(item)}</div></details>;
+}
 export function PlanCard({user,legacy}){
   const {data,error,reload,request}=useSelectedStudy();
   if(error)return <Retry reload={reload}/>;
   if(!data)return <p>نحمّل خطة اليوم…</p>;
   if(!data.plans.length&&legacy)return legacy;
   const today=localDate();
-  const all=data.plans.flatMap(p=>steps(p,data).filter(x=>!data.plans.some(child=>child.form.parentWeeklyId===p._id&&child.sessions.some(s=>s.date===x.s.date&&s.lessonId===x.s.lessonId)))).filter(x=>!x.rest).sort((a,b)=>a.s.date.localeCompare(b.s.date)||(a.s.start||"").localeCompare(b.s.start||""));
-  const rows=all.filter(x=>x.s.date===today),pending=rows.filter(x=>!x.done);
-  const first=pending.find(x=>!x.lock)||pending[0];
-  const late=[...new Map(all.filter(x=>!x.done&&x.s.date<today).map(x=>[JSON.stringify([x.s.lessonId,x.a.id,x.a.code,x.a.from,x.a.offsetMinutes,x.a.numbers]),x])).values()];
+  const {all,rows,pending,first,late}=dayAgenda(data,today);
   const remaining=x=>minutesLeft(x,data);
   function startTime(row){
     if(!row.s.start)return "دون وقت محدّد";
@@ -67,7 +76,7 @@ export function PlanCard({user,legacy}){
       <div className="day-next">{pending.filter(x=>x!==first).slice(0,2).map(item)}</div>
       <details><summary>عرض جميع أنشطة اليوم</summary><div className="bank-list">{rows.map(item)}</div></details>
     </>:<p>{!all.length?"أنشئ خطتك الأولى":all.every(r=>r.done)?"أنهيت خططك ✓":all.some(r=>r.s.date>today)?"يوم راحة · لا أنشطة اليوم":"لا توجد أنشطة اليوم"}</p>}
-    {!!late.length&&<details className="day-late"><summary>متبقي من الأيام السابقة · {late.length}</summary><div className="bank-list">{late.map(item)}</div></details>}
+    {!!late.length&&<Overdue rows={late} item={item}/>}
     <Link className="day-all" to={first?back(first):"/study-plan"}>عرض الخطة كاملة ←</Link>
   </section>
 }

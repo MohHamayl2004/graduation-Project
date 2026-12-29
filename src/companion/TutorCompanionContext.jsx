@@ -1,3 +1,5 @@
+import {VoiceBridge,useBridge} from "../voice/bridge";
+const Assistant=lazy(()=>import("../voice/Assistant"));
 import {
   createContext,
   lazy,
@@ -79,8 +81,7 @@ export function TutorCompanionProvider({ children }) {
     /^\/(ai-tutor|dashboard|lectures|lesson|lesson-slides|interactive|math-unit|study-plan|progress|quizzes|analysis)(\/|$)/.test(
       location.pathname,
     );
-  const loaded = useRef(false);
-  if (eligible) loaded.current = true;
+
   useEffect(() => {
     try {
       if (auth.user) localStorage.setItem(storageKey, JSON.stringify(settings));
@@ -107,34 +108,15 @@ export function TutorCompanionProvider({ children }) {
     closeBoard();
     assessmentAnswer.current = null;
   }, [location.key, location.pathname, location.search, character.interrupt]);
-  const reading = /^\/(study-plan|progress|lesson|lectures|library|quizzes|math-unit)(\/|$)/.test(location.pathname);
-  const [expandedPage, setExpandedPage] = useState(null);
-  const [narrow,setNarrow]=useState(()=>window.innerWidth<1100);
-  useEffect(()=>{
-    const resize=()=>setNarrow(window.innerWidth<1100);
-    window.addEventListener("resize",resize);
-    return ()=>window.removeEventListener("resize",resize);
-  },[]);
-  const [greeted,setGreeted]=useState(false);
-  useEffect(()=>{
-    if(location.pathname!=="/dashboard"||greeted||!auth.user)return;
-    let delay;
-    const timer=setInterval(()=>{
-      if(character.viewport.current?.getControllers()?.animation){
-        clearInterval(timer);
-        delay=setTimeout(()=>setGreeted(true),3400);
-      }
-    },300);
-    return ()=>{clearInterval(timer);clearTimeout(delay)};
-  },[location.pathname,greeted,character.viewport,auth.user?._id]);
-  const folded = (reading || (location.pathname==="/dashboard"&&(greeted||narrow))) && expandedPage !== location.key;
+  const {bridge,slot}=useBridge();
+  const student=auth?.user&&auth.user.role!=="admin"&&(eligible||/^\/(settings|resume|book)(\/|$)/.test(location.pathname));
   const value = {
     boardOpen,
     assessmentAnswer,
     chat,
     character,
-    settings: folded ? {...settings,mode:"hidden"} : settings,
-    setSettings: next => { setExpandedPage(location.key); setSettings(next); },
+    settings,
+    setSettings,
     positionKey: "nipras.companion.position.v1."+auth.user?._id,
     token: auth?.token,
     eligible,
@@ -146,19 +128,17 @@ export function TutorCompanionProvider({ children }) {
   return (
     <Context.Provider value={value}>
       <TeacherSettings.Provider value={settings}>
-      {children}
+      <VoiceBridge.Provider value={bridge}>{children}</VoiceBridge.Provider>
       {auth?.user && eligible && boardOpen && (
         <Suspense fallback={null}>
           <TeacherBoard key={latest?.id} message={latest} error={chat.state.error} chatId={chat.state.chatId} token={auth.token}
             character={character} onClose={closeBoard} onReopen={tutor.openChat} />
         </Suspense>
       )}
-      {/* On a lesson video the companion beside the video takes over: the floating teacher steps aside. */}
-      {auth?.user && loaded.current && !onVideoPage(location.pathname) && (
-        <Suspense fallback={null}>
-          <FloatingTeacher companion={value} />
-        </Suspense>
-      )}
+      {student&&!onVideoPage(location.pathname)&&<Suspense fallback={null}>
+        <Assistant auth={auth} slot={slot} bridge={bridge} menuRequest={menuRequest}
+          legacy={location.pathname==="/ai-tutor"?<FloatingTeacher companion={value}/>:null}/>
+      </Suspense>}
       </TeacherSettings.Provider>
     </Context.Provider>
   );
