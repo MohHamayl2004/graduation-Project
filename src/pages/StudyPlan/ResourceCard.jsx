@@ -16,6 +16,11 @@ function Minutes({ activity }) {
 // an interactive lesson, a book page, a quiz) the card opens that content;
 // otherwise it stays a preview until the content exists.
 export default function ResourceCard({ activity, session, onPreview }) {
+  if(["video","explanation","board"].includes(activity.id)){
+    const query=new URLSearchParams({lesson:session.lessonId});
+    if(activity.code){query.set("board",activity.code);query.set("from",activity.from);query.set("to",activity.to)}
+    return <Link className="map-link" to={"/lectures?"+query}>شرح السبورة · {session.lessonTitle}</Link>
+  }
   const Icon = icons[activity.id];
   const links = resourcesFor(session.lessonId, activity.id);
   const frame = `overflow-hidden rounded-xl border text-start transition hover:shadow-md ${activity.highlighted ? "border-primary/40 bg-primary-tint/30" : "border-border bg-surface-raised"}`;

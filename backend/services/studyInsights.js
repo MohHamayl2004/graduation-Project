@@ -28,12 +28,8 @@ export function isStudyQuestion(text) {
 
 function recommendation(lesson, topic) {
   const name = lesson.label + (topic ? " · " + topic : "");
-  if (lesson.video && !lesson.video.completed) {
-    const resume = Math.floor(lesson.video.resume);
-    const action =
-      resume > 0 && resume < lesson.video.duration - 1
-        ? "استأنف الفيديو عند الثانية " + resume
-        : "شاهد الأجزاء المتبقية من الفيديو";
+  if (lesson.board && !lesson.board.completed) {
+    const action = "تابع شرح السبورة";
     return action + " في درس «" + name + "».";
   }
   if (!lesson.questions.length) return "اقرأ درس «" + name + "» من كتابك ثم سجّل قراءتك في «دروسي».";

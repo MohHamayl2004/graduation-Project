@@ -9,16 +9,7 @@ export const subjects = [{
     id: "1-1-p1", title: "متوسط التغير — الجزء الأول", to: "/interactive/board/1-1-p1",
     summary: "الأستاذ بشرح بصوته وبكتب على السبورة خطوة خطوة، وبوقف يسألك خلال الحصة."
   }],
-  // Lessons NIPRAS made itself: a video that stops for questions as it explains.
-  videos: [{
-    id: "1-1-stickman", code: "1-1", title: "متوسط التغير — رحلة سامي على المنحنى",
-    to: "/interactive/1-1-stickman", poster: "lectures/1-1-stickman/poster.jpg",
-    summary: "مثال واحد من الكتاب بأربع دقائق، مع ٦ أسئلة بتوقّف الفيديو بعد كل فكرة."
-  }, {
-    // The lesson video with the talking teacher, who stops to ask questions.
-    id: "lesson-20261117", code: "lesson-20261117", title: "متوسط التغير — شرح المعلّم", to: "/lectures/videos/lesson-20261117",
-    summary: "شاهد الشرح وأجب عن أسئلة المعلّم أثناء المشاهدة."
-  }],
+  videos: [],
   lessons: [...lessonBooks.map(book => ({ code: book.id, title: book.title, to: `/lesson/${book.id}` })), { code: "unit-1", title: "الوحدة الأولى كاملة · دروس وأنشطة وتقييم", to: "/math-unit" }, { code: "1-1-slides", title: "متوسط التغير — درس بالشرائح والرسم التفاعلي", to: "/lesson-slides" }]
 }, {
   id: "physics", name: "الفيزياء",

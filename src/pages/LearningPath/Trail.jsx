@@ -34,8 +34,8 @@ function overview(subject, nextId) {
     lessons[0];
   const unit = subject.units.find((u) => u.lessons.includes(current));
   const minutes = lessons
-    .filter((l) => l.video && !l.video.completed)
-    .reduce((n, l) => n + Math.ceil((l.video.duration * (1 - l.video.watched)) / 60), 0);
+    .filter((l) => l.board && !l.board.completed)
+    .reduce((n, l) => n + l.board.remaining, 0);
   return {
     current,
     unit,
@@ -46,7 +46,7 @@ function overview(subject, nextId) {
   };
 }
 
-function SubjectSummary({ subject, summary, expanded }) {
+function SubjectSummary({ subject, summary, expanded, tests }) {
   const { percent, unit, completed, remaining, current } = summary;
   return (
     <>
@@ -55,37 +55,36 @@ function SubjectSummary({ subject, summary, expanded }) {
       </div>
       <div className="lp-subject-info">
         {expanded ? <small>محطّتك الحالية</small> : <h2>{nameOf(subject)}</h2>}
-        <p>{unit?.name}</p>
-        {summary.minutes > 0 && <small>فيديو متبقٍّ · نحو {summary.minutes} د</small>}
+        {tests?<p>{tests.count||tests.bank?tests.count+" اختبارات · "+tests.bank+" سؤال وزاري":"سيتم إضافة الاختبارات قريبًا"}</p>:<p>{unit?.name}</p>}
+        {summary.minutes > 0 && <small>شرح سبورة متبقٍّ · نحو {summary.minutes} د</small>}
         {expanded && <strong>{current?.label}</strong>}
-        <div className="lp-meter">
+        {(!tests||tests.count>0)&&<div className="lp-meter">
           <progress value={percent} max="100" aria-label="تقدّم المادة" />
-          <b>{percent}٪</b>
-        </div>
-        <small>
-          المكتمل {completed} · المتبقّي {remaining}
-        </small>
+          <b style={{whiteSpace:"nowrap"}}>{percent}٪</b>
+        </div>}
+        {tests?<small>{tests.count>0?"أنجزت "+tests.completed+" من "+tests.count+" اختبارات":tests.bank>0?"متاح للتدريب":""}</small>:<small>المكتمل {completed} · المتبقّي {remaining}</small>}
       </div>
     </>
   );
 }
 
-export function SubjectList({ subjects, nextId }) {
+export function SubjectList({ subjects, nextId, tests }) {
   return (
     <section className="lp-grid" aria-label="المواد الدراسية">
       {subjects.map((subject) => {
-        const summary = overview(subject, nextId);
+        const stats=tests?.[subject.id];
+        const summary = stats||overview(subject, nextId);
         return (
           <Link
             key={subject.id}
             data-testid={"path-subject-" + subject.id}
             className="lp-card"
             style={colors(subject.id)}
-            to={subjectUrl(subject.id)}
+            to={stats?"/quizzes?subject="+encodeURIComponent(subject.id):subjectUrl(subject.id)}
           >
-            <SubjectSummary subject={subject} summary={summary} />
+            <SubjectSummary subject={subject} summary={summary} tests={stats} />
             <span className="lp-enter">
-              {summary.remaining ? "متابعة التعلّم" : "مراجعة المادة"} <ArrowLeft size={17} />
+              {stats?(stats.started?"تابع الحل":"استعرض الاختبارات"):summary.remaining ? "متابعة التعلّم" : "مراجعة المادة"} <ArrowLeft size={17} />
             </span>
           </Link>
         );

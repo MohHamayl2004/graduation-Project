@@ -27,7 +27,7 @@ const navItems = [
   { id: "uploadMaterial", icon: CloudUpload, path: "/analysis" },
   { id: "myMaterials", icon: FolderOpen },
   { id: "aiTutor", icon: Sparkles, path: "/ai-tutor" },
-  { id: "lectures", icon: PlaySquare, path: "/lectures" },
+  { id: "lectures", icon: PlaySquare, path: "/resume" },
   { id: "quizzes", icon: CircleHelp, path: "/quizzes" },
   { id: "progress", icon: TrendingUp, path: "/progress" },
   { id: "studyPlan", icon: CalendarDays, path: "/study-plan" }

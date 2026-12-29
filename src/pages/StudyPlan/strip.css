@@ -12,3 +12,31 @@
 .pick-wrap>.plan-advice{position:static;overflow-wrap:anywhere;width:auto;max-width:100%;transform:none}
 .pick-wrap .pick-card{overflow-wrap:anywhere}
 @media(max-width:960px){.pick-wrap{grid-template-columns:minmax(0,1fr)}.pick-wrap>.plan-advice{grid-row:1}.study-strip>details{flex-basis:100%}}
+
+.today-plan,.bank-tile,.learning-score{background:white;border:1px solid #cde6d8;border-radius:18px;padding:clamp(12px,2vw,22px);color:#104e40;min-width:0;line-height:1.8;overflow-wrap:anywhere}
+.today-plan{margin:12px auto;width:min(100%,1120px)}
+.today-plan h2,.today-plan a,.today-plan summary,.learning-score a{font-weight:750}
+.today-plan summary,.learning-score summary{cursor:pointer;padding-block:10px}
+.bank-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;margin-block:14px}
+.bank-list:empty:after{content:"لا توجد نتائج مطابقة حتى الآن."}
+.bank-list>.bank-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:start;gap:6px;text-align:start;min-height:120px}
+.bank-list>.bank-tile progress{width:100%}
+.study-strip select{max-width:100%;min-height:44px}
+.study-strip>details[open]{max-height:32dvh;overflow:auto}
+.today-plan progress,.bank-tile progress,.study-strip progress,.pick-saved progress{accent-color:#087253;max-width:100%;height:10px}
+.pick-days{display:flex;flex-wrap:wrap;gap:6px;margin-block:12px}
+.pick-days button{border:1px solid #cde6d8;border-radius:12px;padding:10px}
+.pick-days [aria-pressed=true]{background:#065845;color:white}
+.pick-saved article{border-inline-start:4px solid #70b89c;padding:16px;margin-block:14px;background:white;border-radius:15px}
+
+.activity-list li{display:flex;align-items:baseline;gap:12px;padding-block:12px;border-bottom:1px solid #e0ede5}
+.activity-list li>span{background:#e9f7ef;border-radius:50%;width:32px;line-height:32px;text-align:center;flex:none}
+.activity-list small{margin-inline:10px}
+.activity-list details summary{font-size:.9rem;color:#45695c;cursor:pointer}
+.bank-tile form{display:grid;gap:8px}
+.bank-tile input,.bank-tile button{min-height:44px;border:1px solid #bddacd;border-radius:10px;max-width:100%;min-width:0}
+
+.pick-record .pick-saved a.map-primary,.pick-saved a.map-primary{color:white;background:#07614c}
+.bank-tile progress,.today-plan progress,.pick-saved progress,.study-strip progress{border:none;border-radius:20px;background:#e1eee7}
+.bank-tile progress::-webkit-progress-bar,.today-plan progress::-webkit-progress-bar,.pick-saved progress::-webkit-progress-bar,.study-strip progress::-webkit-progress-bar{background:#e1eee7;border-radius:20px}
+.bank-tile progress::-webkit-progress-value,.today-plan progress::-webkit-progress-value,.pick-saved progress::-webkit-progress-value,.study-strip progress::-webkit-progress-value{background:#087253;border-radius:20px}

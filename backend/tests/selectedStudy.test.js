@@ -14,7 +14,7 @@ import katex from "katex";
 const physics="physics-index-u1-l2";
 const date="2027-02-02";
 const daily={type:"daily",periodStart:date,goal:"regular",availability:[{date,start:"15:00",end:"18:00"}],lessonIds:[RATE,physics]};
-const weekly={...daily,type:"weekly",studyDays:[date],budgets:{[date]:120}};
+const weekly={...daily,type:"weekly",studyDays:[date],budgets:{[date]:buildFocus(daily,"scientific").minutes+8}};
 
 test("real editions, timing gates, budget, breaks, review and exam",()=>{
   const [math,phys]=focusCatalog("scientific");
@@ -121,6 +121,60 @@ test("authenticated plan, protected solutions, progress, retry and review isolat
   assert.equal(rate.history[1].best,true);
   assert.equal(rate.attempts,3);assert.equal(rate.ungraded,1);assert.ok(rate.summary);
   assert.equal((await b.send(url).expect(200)).body.rate.attempts,0);
+  const cursor={key:"study:last",value:{path:"/lectures?lesson="+RATE+"&activity=summary"},stamp:Date.now()};
+  await a.send(url+"/cursor",cursor).expect(200);
+  assert.deepEqual((await a.send(url+"/cursor")).body[cursor.key],cursor.value);
+  assert.equal((await b.send(url+"/cursor")).body[cursor.key],undefined);
+  const base=(await z.send(url+"/plans",{eventId:randomUUID(),form:{...daily,lessonIds:[RATE],examCount:5}}).expect(200)).body.plan;
+  const pinned=base.sessions.flatMap(s=>s.activities.filter(a=>a.id==="exam").flatMap(a=>a.numbers));
+  for(const n of pinned)await z.send(url+"/rate",{planId:base._id,lessonId:RATE,number:n,eventId:randomUUID(),answer:grade(n,"أ").correct?"ب":"أ"}).expect(200);
+  const ongoing=(await z.send(url)).body.plans.find(p=>p._id===base._id);
+  assert.equal(ongoing.finished,false);
+  assert.equal(ongoing.suggestion,undefined);
+  assert.equal(ongoing.performance[RATE],undefined);
+  await z.send(url+"/plans",{eventId:randomUUID(),form:{...daily,lessonIds:[RATE],origin:base._id}}).expect(400);
+  // Separate exam-only fixture to exercise the completed-plan branch.
+  async function examOnly(plan){
+    const sessions=plan.sessions.map(s=>({...s,activities:s.activities.filter(a=>a.id==="exam")})).filter(s=>s.activities.length);
+    await FocusPlan.updateOne({_id:plan._id},{$set:{sessions}});
+    plan.sessions=sessions;
+  }
+  await examOnly(base);
+  const scored=(await z.send(url)).body.plans.find(p=>p._id===base._id);
+  assert.equal(scored.performance[RATE].level,0);
+  const nextDate="2027-02-03";
+  const follow={eventId:randomUUID(),form:{...daily,origin:base._id,lessonIds:[RATE],periodStart:nextDate,availability:[{date:nextDate,start:"15:00",end:"18:00"}]}};
+  await b.send(url+"/plans",follow).expect(400);
+  const child=(await z.send(url+"/plans",follow).expect(200)).body.plan;
+  assert.equal(child.origin,base._id);
+  assert.equal((await z.send(url+"/plans",follow)).body.plan._id,child._id);
+  assert.deepEqual((await z.send(url)).body.plans.find(p=>p._id===base._id).sessions,base.sessions);
+  const strong=await student();
+  const initial=(await strong.send(url+"/plans",{eventId:randomUUID(),form:{...daily,lessonIds:[RATE],examCount:5}}).expect(200)).body.plan;
+  const initialIds=initial.sessions.flatMap(s=>s.activities.flatMap(a=>a.numbers||[]));
+  for(const number of initialIds){
+    const answer=[..."أبجد"].find(c=>grade(number,c).correct);
+    await strong.send(url+"/rate",{number,answer,lessonId:RATE,eventId:randomUUID(),planId:initial._id}).expect(200);
+  }
+  assert.equal((await strong.send(url)).body.plans[0].suggestion,undefined);
+  await examOnly(initial);
+  const high=(await strong.send(url)).body.plans[0];
+  assert.equal(high.performance[RATE].accuracy,100);
+  assert.deepEqual(high.suggestion.enrich,[RATE]);
+  const enriched=(await strong.send(url+"/plans",{...follow,form:{...follow.form,origin:initial._id}}).expect(200)).body.plan;
+  const fresh=enriched.sessions.flatMap(s=>s.activities.flatMap(a=>a.numbers||[]));
+  assert.ok(fresh.length&&fresh.every(n=>!initialIds.includes(n)));
+  const late=await FocusPlan.create({owner:strong.user._id,stream:"scientific",eventId:randomUUID(),form:daily,
+    sessions:[{...initial.sessions[0],date:"2020-01-01"}],breaks:[]});
+  const move=url+"/plans/"+late._id+"/move";
+  const change={session:0,date:"2035-02-01",start:"10:00"};
+  await b.send(move,change).expect(400);
+  await strong.send(move,{...change,date:nextDate,start:"15:00"}).expect(400);
+  await strong.send(move,change).expect(200);
+  await strong.send(move,change).expect(400);
+  const moved=await FocusPlan.findById(late._id).lean();
+  assert.equal(moved.sessions[0].originalDate,"2020-01-01");
+  assert.equal(moved.sessions[0].start,"10:00");
   const payload={eventId:randomUUID(),form:weekly};
   await a.send(url+"/plans",{...payload,form:{...weekly,budgets:{[date]:10}}}).expect(400);
   const saved=(await a.send(url+"/plans",payload).expect(200)).body.plan;
@@ -155,4 +209,24 @@ test("authenticated plan, protected solutions, progress, retry and review isolat
   assert.equal((await b.send(url)).body.plans.length,0);
   await b.send(url+"/plans/"+saved._id+"/remove",{}).expect(200);
   assert.ok((await a.send(url)).body.plans.some(p=>p._id===saved._id));
+});
+
+test("distinct evidence, improvement, enrichment and mixed follow up",async()=>{
+  const {assess,followUp}=await import("../services/studyEvidence.js");
+  const {banks}=await import("../services/focusedStudy.js");
+  const all=[...banks.values()].flat();
+  assert.equal(all.length,1369);
+  assert.equal(new Set(all.map(q=>q.number)).size,all.length);
+  const rows=Array.from({length:5},(_,i)=>({number:i+1,correct:i<2}));
+  assert.equal(assess([...rows.slice(0,4),rows[0],{number:6,correct:null}]).level,null);
+  const weak=assess(rows),strong=assess(rows.concat(rows.map(x=>({...x,correct:true}))));
+  assert.equal(weak.level,0);assert.equal(strong.level,3);assert.equal(strong.first,40);
+  const second="math-u1-l2";
+  const parent={sessions:[{lessonId:second},{lessonId:RATE}]};
+  const suggestion=followUp(parent,{[RATE]:weak,[second]:strong},banks,{});
+  assert.deepEqual(suggestion.lessonIds,[RATE,second]);
+  assert.deepEqual(suggestion.enrich,[second]);
+  const plan=buildFocus({...daily,origin:"test",lessonIds:[RATE],enrich:[]},"scientific",{},null,{[RATE]:[1,2]});
+  assert.ok(plan.sessions[0].activities.some(a=>a.id==="exam"));
+  assert.ok(plan.sessions[0].activities.some(a=>a.id==="quiz"));
 });

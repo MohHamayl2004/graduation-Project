@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
-import { ministryUrl } from "../../data/quizzes/ministryUnitOne.js";
+import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+const ministryUrl=lesson=>"/quizzes?lesson="+encodeURIComponent(lesson);
 import MathText from "../Quizzes/MathText";
 import { Growth, NumberLine } from "./Figures";
 import { boardAt, follow } from "./whiteboardFlow.js";
@@ -19,19 +19,22 @@ const voiceOf = (lesson, id) => `${import.meta.env.BASE_URL}audio/board-${lesson
 
 // One clean board at a time, always whole on the screen: the teacher writes each piece as he
 // reads it, and stops at each question until the student chooses an answer.
-export default function Whiteboard({ lesson, timings }) {
-  const key = `nipras:board:${lesson.code}`;
-  const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(key)) ?? {}; } catch { return {}; } });
-  const first = lesson.steps[saved.step]?.beats[saved.beat] ? saved : { step: 0, beat: 0 };
+import {rateOfChangePart1} from "../../data/boards/rateOfChangePart1.js";
+import part1Timings from "../../data/boards/rateOfChangePart1.timings.json";
+const content={[rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings}};
+export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
+  const {lesson,timings}=content[code];
+  const [first]=useState(initial);
+
   const [pos, setPos] = useState({ step: first.step, beat: first.beat, wrote: Infinity, wait: true });
-  const [voice, setVoice] = useState(saved.voice ?? true);
-  const [rate, setRate] = useState(saved.rate ?? 1);
-  const [started, setStarted] = useState(first.step + first.beat > 0);
+  const [voice, setVoice] = useState(true);
+  const [rate, setRate] = useState(1);
+  const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [over, setOver] = useState(false); // the section's last sentence was said
   const [failed, setFailed] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [answers, setAnswers] = useState(saved.answers ?? {}); // the first choice at each question
+  const [answers, setAnswers] = useState({}); // the first choice at each question
   const [picks, setPicks] = useState([]); // the choices tried since the lesson stopped here
   const audio = useRef(null);
   const now = useRef(pos);
@@ -42,7 +45,19 @@ export default function Whiteboard({ lesson, timings }) {
   const speaks = voice && !failed;
   const src = voiceOf(lesson, step.id);
 
-  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify({ step: pos.step, beat: pos.beat, voice, rate, answers })); } catch { /* private mode */ } }, [key, pos.step, pos.beat, voice, rate, answers]);
+  const offsets=useMemo(()=>lesson.steps.map((_,i)=>lesson.steps.slice(0,i).reduce((n,s)=>n+s.beats.length,0)),[lesson]);
+  const notify=useRef(onBeat);
+  notify.current=onBeat;
+  useEffect(()=>onHeading(started?step.heading+" · "+beat.say:""),[started,step,beat,onHeading]);
+  const ended=useRef(false);
+  const complete=(s,b)=>{
+    const index=offsets[s]+b;
+    notify.current(index);
+    if(index+1===limit){
+      audio.current.pause();ended.current=true;setFinished(true);return true;
+    }
+    return false;
+  };
 
   useEffect(() => {
     const el = audio.current = new Audio();
@@ -51,6 +66,8 @@ export default function Whiteboard({ lesson, timings }) {
       const { step: s, beat: b, wrote, wait } = now.current;
       const { id, beats } = lesson.steps[s];
       const next = follow(timings[id], beats, b, el.currentTime);
+      if(ended.current)return;
+      for(let j=b;j<next.beat;j++)if(complete(s,j))return;
       if (next.wait) el.pause();
       if (next.beat !== b || next.wrote !== wrote || next.wait !== wait) setPos(now.current = { step: s, ...next });
     };
@@ -58,7 +75,11 @@ export default function Whiteboard({ lesson, timings }) {
     el.onplay = () => { setPlaying(true); setOver(false); cancelAnimationFrame(frame); loop(); };
     el.onpause = () => setPlaying(false);
     el.ontimeupdate = () => { if (!el.paused) tick(); }; // animation frames stop in a background tab
-    el.onended = () => { setPlaying(false); setOver(true); };
+    el.onended = () => {
+      setPlaying(false);setOver(true);
+      const {step:s,beat:b}=now.current;
+      if(!lesson.steps[s].beats[b].ask)complete(s,b);
+    };
     el.onerror = () => { if (el.getAttribute("src")) { setFailed(true); setPlaying(false); setPos((p) => ({ ...p, wrote: Infinity, wait: true })); } };
     return () => { cancelAnimationFrame(frame); el.onplay = el.onpause = el.ontimeupdate = el.onended = el.onerror = null; el.pause(); el.removeAttribute("src"); };
   }, [lesson, timings]);
@@ -69,7 +90,7 @@ export default function Whiteboard({ lesson, timings }) {
     const { id } = lesson.steps[s];
     const el = audio.current;
     setStarted(true); setOver(false); setPicks([]);
-    setFinished(false);
+    ended.current=false;setFinished(false);
     setPos(now.current = { step: s, beat: b, wrote: speak ? 0 : Infinity, wait: !speak });
     if (!speak) { el.pause(); return; }
     const url = voiceOf(lesson, id);
@@ -79,6 +100,8 @@ export default function Whiteboard({ lesson, timings }) {
   }, [lesson, speaks, timings]);
 
   const forward = () => {
+    if(ended.current)return;
+    if ((ask?picks.length:!speaks) && complete(pos.step,pos.beat))return;
     if (!last) go(pos.step, pos.beat + 1);
     else if (pos.step < lesson.steps.length - 1) go(pos.step + 1, 0);
     else { audio.current.pause(); setFinished(true); }
@@ -109,11 +132,11 @@ export default function Whiteboard({ lesson, timings }) {
     return () => clearTimeout(timer);
   }, [solved, ask]);
   const waits = started && !finished && !ask && (!speaks || (last && over));
-  const main = !started ? () => go(0, 0) : asking ? () => {} : waits ? forward : toggle;
+  const main = !started ? () => go(first.step,first.beat) : asking ? () => {} : waits ? forward : toggle;
   useEffect(() => {
-    const onKey = (e) => { if (e.code === "Space" && !e.repeat && !finished && !e.target.closest?.("button, a, input, select")) { e.preventDefault(); main(); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onKey = (e) => { if (e.code === "Space" && !e.repeat && !finished && !e.target.closest?.("button, a, input, select, textarea, [contenteditable]")) { e.preventDefault(); main(); } };
+    const root=board.current.closest(".wb-page"); root.addEventListener("keydown", onKey);
+    return () => root.removeEventListener("keydown", onKey);
   });
 
   const page = useMemo(() => boardAt(lesson, started ? pos : { step: 0, beat: 0, wrote: 0 }), [lesson, pos, started]);
@@ -122,6 +145,7 @@ export default function Whiteboard({ lesson, timings }) {
   const sheet = useRef(null);
   useLayoutEffect(() => { // the biggest writing with which this whole board fits, so nobody scrolls
     const fit = () => {
+      if(!board.current||!sheet.current)return;
       const view = board.current, el = sheet.current;
       let small = 8, big = Math.min(50, Math.max(22, view.clientWidth / 30));
       for (let i = 0; i < 8; i++) {
@@ -129,7 +153,7 @@ export default function Whiteboard({ lesson, timings }) {
         el.style.fontSize = `${size}px`;
         if (el.offsetHeight <= view.clientHeight && el.scrollWidth <= el.clientWidth) small = size; else big = size;
       }
-      el.style.fontSize = `${small}px`;
+      el.style.fontSize = `${Math.max(15,small)}px`;
     };
     fit();
     const watch = new ResizeObserver(fit);
@@ -140,7 +164,6 @@ export default function Whiteboard({ lesson, timings }) {
 
   return <div className="bd-page wb-page" dir="rtl">
     <header className="bd-top">
-      <Link to="/lectures" className="bd-icon" aria-label="خروج إلى مسار التعلّم"><X size={20} /></Link>
       <div><small>{lesson.unit}</small><h1>{lesson.title}</h1></div>
       <label>السرعة<select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[0.8, 1, 1.25, 1.5].map((s) => <option key={s} value={s}>×{arabic(s)}</option>)}</select></label>
     </header>
@@ -166,8 +189,8 @@ export default function Whiteboard({ lesson, timings }) {
     </main>
 
     <footer className="wb-bar">{finished ? <>
-      <p><strong>خلّصت الجزء الأول! جاوبت صح من أول مرة على {arabic(firstTry)} من {arabic(graded.length)}.</strong> حلّ المثالين كمان مرة بإيدك، وإذا بدك ترجع لأي قسم اكبس اسمه فوق.</p>
-      <div><button type="button" className="bd-plain" onClick={() => { setAnswers({}); go(0, 0); }}>أعد الدرس</button>
+      <p><strong>وصلت لنهاية العرض. جاوبت صح من أول مرة على {arabic(firstTry)} من {arabic(graded.length)}.</strong> حلّ المثالين كمان مرة بإيدك، وإذا بدك ترجع لأي قسم اكبس اسمه فوق.</p>
+      <div><button type="button" className="bd-plain" onClick={() => { setAnswers({}); go(first.step, first.beat); }}>أعد الدرس</button>
         <Link className="bd-main" to={ministryUrl(lesson.examLesson)}>الأسئلة الوزارية<ArrowLeft size={18} /></Link></div>
     </> : asking ? <>
       <p className="wb-ask" aria-live="polite"><strong><MathText>{ask.q}</MathText></strong>
@@ -179,14 +202,14 @@ export default function Whiteboard({ lesson, timings }) {
         <button type="button" className="bd-icon" onClick={forward} title="تخطّى السؤال" aria-label="تخطّى السؤال وشوف الجواب"><ArrowLeft size={20} /></button>
       </div>
     </> : <>
-      <p aria-live={speaks ? "off" : "polite"}>{!started ? "جاهز؟ هات دفترك وقلمك، واكتب مع الأستاذ خطوة بخطوة." : failed && voice ? <><small>الصوت مش متوفر هلأ، كمّل قراءة.</small> {beat.say}</> : beat.say}</p>
+      <p aria-live={speaks ? "off" : "polite"}>{!started ? "جاهز؟ هات دفترك وقلمك، واكتب مع الأستاذ خطوة بخطوة." : failed && voice ? <><small>الصوت غير متاح. <button onClick={()=>{setFailed(false);audio.current.load();go(pos.step,pos.beat,true)}}>إعادة المحاولة</button></small> {beat.say}</> : beat.say}</p>
       <div>
         <button type="button" className="bd-icon" disabled={failed} aria-pressed={speaks} title={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"} aria-label={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"}
           onClick={() => { setVoice(!voice); if (started) go(pos.step, pos.beat, !voice); }}>{speaks ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
         <button type="button" className="bd-icon" disabled={!started || !(pos.step + pos.beat)} onClick={back} aria-label="ارجع جملة"><ArrowRight size={20} /></button>
         {started && speaks && <button type="button" className="wb-play" onClick={toggle} aria-label={playing ? "إيقاف مؤقت" : "تشغيل الشرح"}>{playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>}
         {started && <button type="button" className="bd-icon" onClick={forward} aria-label="الجملة الجاي"><ArrowLeft size={20} /></button>}
-        {(!started || waits) && <button type="button" className="bd-main wb-main" onClick={main}>{!started ? <><Play size={20} fill="currentColor" />ابدأ الحصة</>
+        {(!started || waits) && <button type="button" className="bd-main wb-main" onClick={main}>{!started ? <><Play size={20} fill="currentColor" />{first.step||first.beat?"تابع الشرح":"ابدأ الشرح"}</>
           : <>{!last ? "كمّل" : pos.step < lesson.steps.length - 1 ? `القسم الجاي: ${lesson.chapters[lesson.steps[pos.step + 1].chapter]}` : "إنهاء الدرس"}<ArrowLeft size={20} /></>}</button>}
       </div>
     </>}</footer>

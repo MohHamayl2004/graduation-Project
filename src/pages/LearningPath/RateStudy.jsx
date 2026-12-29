@@ -1,3 +1,7 @@
+import {useContext} from "react";
+import {Places,useRemember} from "./cursor";
+import QuizMath from "../Quizzes/MathText";
+import "../Quizzes/quizzes.css";
 import MathMenu from "../AITutor/components/MathMenu";
 import RichMathInput from "../AITutor/components/RichMathInput";
 import "../AITutor/tutor.css";
@@ -12,8 +16,8 @@ import "./rate.css";
 const math = text => <MathText text={text}/>;
 const source = page => import.meta.env.BASE_URL+"study/rate/page-"+String(page).padStart(2,"0")+".jpg";
 
-export function LessonTutor({lesson,activity,number,event}){
-  const title={intro:"قراءة الدرس",practice:"التدريب",quiz:"اختبار الدرس",exam:"سؤال وزاري "+(number%1000),video:"فيديو الشرح",summary:"تلخيص الدرس"}[activity];
+export function LessonTutor({lesson,activity,number,event,context}){
+  const title={intro:"قراءة الدرس",practice:"التدريب",quiz:"اختبار الدرس",exam:"سؤال وزاري "+(number%1000),board:"شرح السبورة",summary:"تلخيص الدرس"}[activity];
   const {state,send,stop}=useTutorChat({autoOpen:false,title:lesson.label+" · "+title});
   const [text,setText]=useState(""),[pending,setPending]=useState(false);
   const [expanded,setExpanded]=useState(()=>window.matchMedia("(min-width: 1180px)").matches);
@@ -27,9 +31,9 @@ export function LessonTutor({lesson,activity,number,event}){
     const content=text;
     setText("");
     try{
-      if(["exam","summary"].includes(activity)||activity==="video"&&lesson.id==="math-u1-l1")
+      if(["exam","summary"].includes(activity))
         await send(content,{studyContext:{lessonId:lesson.id,activity,number,eventId:event}});
-      else await send([lesson.subject,lesson.unit,lesson.label,title,content].filter(Boolean).join(" · "));
+      else await send([lesson.subject,lesson.unit,lesson.label,title,context,content].filter(Boolean).join(" · "));
     }
     finally{setPending(false)}
   }
@@ -70,14 +74,14 @@ function Summary({done,finish,busy}){
 
 function Fragment({item}){
   const dialog=useRef(null);
-  const src=import.meta.env.BASE_URL+"study/ministerial/"+item.image;
+  const src=import.meta.env.BASE_URL+(item.figure||"study/ministerial/"+item.image);
   return <>
     <button type="button" className="rate-source" onClick={()=>dialog.current.showModal()}>
-      <img src={src} alt={item.prompt}/>تكبير السؤال ⤢
+      <img src={src} alt={item.figureText||item.prompt}/>تكبير السؤال ⤢
     </button>
     <dialog ref={dialog} className="rate-zoom">
       <button className="lp-btn" onClick={()=>dialog.current.close()}>إغلاق ×</button>
-      <div><img src={src} alt={item.prompt}/></div>
+      <div><img src={src} alt={item.figureText||item.prompt}/></div>
     </dialog>
   </>;
 }
@@ -97,16 +101,20 @@ function Question({lesson,planId,numbers,question:q,history,request,reload,selec
   }
   return <div className="rate-columns">
     <section>
-      <h2>أسئلة وزارية</h2>
+      <h2>{q.number>=1100000&&!q.exam.startsWith("وزاري")?"تدريب إضافي":"أسئلة وزارية"}</h2>
       <label>السؤال <select disabled={busy} value={q.number} onChange={e=>select(Number(e.target.value))}>
-        {numbers.map(n=><option key={n} value={n}>سؤال {n%1000} {history[n]?" · تمت المحاولة":""}</option>)}
+        {numbers.map((n,i)=><option key={n} value={n}>سؤال {i+1} {history[n]?" · تمت المحاولة":""}</option>)}
       </select></label>
-      <p>{q.exam} · ص {q.image?q.page:q.page+5} · سؤال {q.original||q.number}</p>
-      {q.image?<Fragment item={q}/>:<h3>{math(q.prompt)}</h3>}
+      <details><summary>قائمة الأسئلة · {numbers.indexOf(q.number)+1} / {numbers.length}</summary>
+        <div className="question-grid">{numbers.map((n,i)=><button key={n} disabled={busy} aria-current={n===q.number?"step":undefined} onClick={()=>select(n)}>{i+1}{history[n]?" ✓":""}</button>)}</div>
+      </details>
+      <p>{q.exam} {q.page!=null&&"· ص "+(q.image?q.page:q.page+5)} · سؤال {q.original||q.number}</p>
+      {q.image?<Fragment item={q}/>:<h3>{q.legacy?<QuizMath>{q.prompt}</QuizMath>:math(q.prompt)}</h3>}
+      {q.figure&&<Fragment item={q}/>}
       <fieldset disabled={busy||!!result}>
         {q.options.length?q.options.map((o,i)=><label key={i}>
           <input type="radio" name="rate-option" checked={answer==="أبجد"[i]} onChange={()=>setAnswer("أبجد"[i])}/>
-          {"أبجد"[i]} {!q.image&&math("$"+o+"$")}
+          {"أبجد"[i]} {!q.image&&(q.legacy?<QuizMath>{o}</QuizMath>:math("$"+o+"$"))}
         </label>):<div className="tutor-composer-shell">
           <MathMenu disabled={busy||!!result} onInsert={t=>input.current.insertTemplate(t)}/>
           <RichMathInput ref={input} label="إجابتك وخطوات الحل" placeholder="اكتب خطواتك والنتيجة…" value={answer} maxLength={2000} disabled={busy||!!result} onSubmit={()=>{}} onChange={setAnswer}/>
@@ -116,9 +124,11 @@ function Question({lesson,planId,numbers,question:q,history,request,reload,selec
       {error&&<p role="alert">{error}</p>}
       {result&&<div className="rate-result" role="status">
         <h3>{result.correct===null?"تم تسجيل المحاولة دون تصحيح آلي":result.correct?"إجابة صحيحة":"إجابة غير صحيحة"}</h3>
-        {result.number===22&&!q.image?<p>المصدر يطلب الإجابة بنفسك.</p>:result.answerImage?<div>مفتاح الإجابة · ص {result.keyPage}<img style={{display:"block",maxWidth:"100%"}} src={"data:image/png;base64,"+result.answerImage} alt="الإجابة المختصرة من المصدر"/></div>:result.sourceKey?<p>مفتاح الإجابة · ص {q.image?result.keyPage:207} · <bdi>{result.sourceKey}</bdi></p>:<p>لا يتوفر مفتاح موثوق لهذا السؤال حاليًا.</p>}
+        {q.legacy?<><p>{result.sourceKey?<QuizMath>{result.sourceKey}</QuizMath>:"لا يتوفر مفتاح موثوق."}</p>{result.note&&<QuizMath>{result.note}</QuizMath>}</>:result.number===22&&!q.image?<p>المصدر يطلب الإجابة بنفسك.</p>:result.answerImage?<div>مفتاح الإجابة · ص {result.keyPage}<img style={{display:"block",maxWidth:"100%"}} src={"data:image/png;base64,"+result.answerImage} alt="الإجابة المختصرة من المصدر"/></div>:result.sourceKey?<p>مفتاح الإجابة · ص {q.image?result.keyPage:207} · <bdi>{result.sourceKey}</bdi></p>:<p>لا يتوفر مفتاح موثوق لهذا السؤال حاليًا.</p>}
+        {(result.lines||result.alternate?.lines)?.map((line,i)=><p key={i}><QuizMath>{line}</QuizMath></p>)}
+        {result.alternate?.note&&<QuizMath>{result.alternate.note}</QuizMath>}
         {result.preparedSolution?<><h3>حل نموذجي من إعداد نبراس</h3>
-        {result.preparedSolution.split(". ").map((line,i)=><p key={i}>{i+1}. {math(line)}</p>)}</>:<p>لا يتوفر حل تفصيلي متحقق منه.</p>}
+        {result.preparedSolution.split(". ").map((line,i)=><p key={i}>{i+1}. {math(line)}</p>)}</>:!result.lines&&<p>لا يتوفر حل تفصيلي متحقق منه.</p>}
         <button className="lp-btn" onClick={()=>{id.current=eventId();setResult(null);setAnswer("")}}>محاولة جديدة</button>
       </div>}
       <div className="rate-nav">
@@ -131,12 +141,21 @@ function Question({lesson,planId,numbers,question:q,history,request,reload,selec
   </div>
 }
 
-export default function RateStudy({lesson,planId,group,phase,reviewPlan}){
+export default function RateStudy({lesson,planId,group,phase,reviewPlan,additional=false,initialFilter=""}){
   const [extra,toggle]=useState(false);
-  const {data,request,reload,error}=useSelectedStudy("/rate?lessonId="+encodeURIComponent(lesson.id)+(planId&&!extra?"&planId="+encodeURIComponent(planId):""));
-  const [filters,filter]=useState({});
+  const {data,request,reload,error}=useSelectedStudy("/rate?lessonId="+encodeURIComponent(lesson.id)+(additional?"&additional=1":"")+(planId&&!extra?"&planId="+encodeURIComponent(planId):""));
+  const remember=useRemember(),places=useContext(Places);
+  const key="question-"+(planId||"")+"-"+lesson.id+(additional?"-extra":"");
+  const [filters,filter]=useState(()=>initialFilter?{status:initialFilter}:places["study:"+key+"-filters"]||{});
+  useEffect(()=>{
+    if(initialFilter||phase!=="exam")return;
+    places["study:"+key+"-filters"]=filters;
+    const timer=setTimeout(()=>remember(key+"-filters",filters),500);
+    return ()=>clearTimeout(timer);
+  },[filters,initialFilter,phase,key,remember,places]);
 
-  const [number,select]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+  const [number,setNumber]=useState(places["study:"+key]),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+  function select(n){setNumber(n);places["study:"+key]=n;remember(key,n)}
   async function finish(){
     if(busy)return;
     setBusy(true);
@@ -146,24 +165,24 @@ export default function RateStudy({lesson,planId,group,phase,reviewPlan}){
   }
   if(error)return <button onClick={reload}>{error} · إعادة المحاولة</button>;
   if(!data)return <p>نستعيد أنشطتك…</p>;
-  const fields={year:"السنة",cycle:"الدورة",type:"نوع السؤال"};
+  const fields={status:"حالة السؤال",year:"السنة",cycle:"الدورة",type:"نوع السؤال"};
   const items=data.questions.map(q=>({...q,year:String(q.year||q.exam.match(/[0-9]{4}/)?.[0]||""),cycle:q.cycle??q.exam.replace(/[0-9]{4}/,"").trim(),type:q.options.length?"اختيار من متعدد":"مقالي"}));
   const all=items.map(q=>q.number);
   if(phase==="exam"&&group?.some(n=>!all.includes(n)))return <p role="alert">سؤال غير متاح. ارجع إلى خطتك واختر «إصلاح الأسئلة غير المتاحة».</p>;
   const pool=group?(extra?all.filter(n=>!group.includes(n)):group):all;
   const byId=new Map(items.map(q=>[q.number,q]));
-  const numbers=pool.filter(n=>Object.entries(filters).every(([k,v])=>!v||byId.get(n)?.[k]===v));
+  const numbers=pool.filter(n=>Object.entries(filters).every(([k,v])=>!v||(k==="status"?(v==="غير محلولة"?!data.history[n]:data.history[n]?.missed):byId.get(n)?.[k]===v)));
   const current=numbers.includes(number)?number:numbers.find(n=>!data.history[n])??numbers[0];
   const answered=numbers.filter(n=>data.history[n]).length;
   const wrong=data.questions.find(q=>numbers.includes(q.number)&&q.number!==current&&data.history[q.number]?.last.correct===false)?.number;
   return <div className="rate-study">
     {message&&<p role="alert">{message}</p>}
     {phase==="summary"?<div className="rate-columns"><Summary done={reviewPlan?false:data.summary} finish={finish} busy={busy}/><LessonTutor lesson={lesson} activity="summary"/></div>:
-      <>{group&&<button className="lp-btn" onClick={()=>{toggle(!extra);filter({});select(null)}}>{extra?"العودة إلى مجموعة الجلسة":"تدريب إضافي من البنك"}</button>}
-      <h2>{lesson.label} · {data.questions.length} سؤالًا</h2>
+      <>{group&&!additional&&<button className="lp-btn" onClick={()=>{toggle(!extra);filter({});setNumber(null)}}>{extra?"العودة إلى مجموعة الجلسة":"تدريب إضافي من البنك"}</button>}
+      <h2>{lesson.label} · {pool.length} سؤالًا</h2>
       <div className="rate-filters">{Object.entries(fields).map(([k,label])=>{
-        const values=[...new Set(items.filter(q=>pool.includes(q.number)).map(q=>q[k]).filter(Boolean))];
-        return values.length>1&&<label key={k}>{label}<select value={filters[k]||""} onChange={e=>{filter({...filters,[k]:e.target.value});select(null)}}>
+        const values=k==="status"?["غير محلولة","أخطأت فيها سابقًا"]:[...new Set(items.filter(q=>pool.includes(q.number)).map(q=>q[k]).filter(Boolean))];
+        return values.length>0&&<label key={k}>{label}<select value={filters[k]||""} onChange={e=>{filter({...filters,[k]:e.target.value});setNumber(null)}}>
           <option value="">الكل</option>{values.map(v=><option key={v}>{v}</option>)}</select></label>;
       })}</div>
       <p>{group&&!extra?"مجموعة الجلسة":"بنك الأسئلة"} · أجبت عن {answered} من {numbers.length} · المتبقي {numbers.length-answered}</p>
