@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+:root { --site-font: "Alexandria Variable", system-ui, sans-serif; }
+
 /* Phase-one tokens are scoped to navigation and the student dashboard. */
 :where(.app-drawer, .app-menu-trigger, .app-navbar, .dashboard-screen, .nipras-account-menu, .student-dashboard-link, .public-theme) {
   --app-primary: #22c96b;
@@ -30,7 +32,7 @@ body,
 }
 
 body {
-  font-family: "Tajawal", system-ui, sans-serif;
+  font-family: var(--site-font);
   background: #fafaf9;
   color: #182522;
 }
@@ -84,11 +86,11 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family: "Tajawal", system-ui, sans-serif;
+  font-family: var(--site-font);
 }
 
 html[dir="rtl"] body {
-  font-family: "Tajawal", system-ui, sans-serif;
+  font-family: var(--site-font);
   line-height: 1.85;
 }
 
@@ -96,7 +98,7 @@ html[dir="rtl"] h1,
 html[dir="rtl"] h2,
 html[dir="rtl"] h3,
 html[dir="rtl"] .font-display {
-  font-family: "Tajawal", system-ui, sans-serif;
+  font-family: var(--site-font);
   font-weight: 700;
   line-height: 1.5;
 }

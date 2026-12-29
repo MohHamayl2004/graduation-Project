@@ -9,8 +9,7 @@
 @media (max-width: 640px) { .lesson-frame.has-teacher > .lq-layer { right: 0; bottom: 15rem; } }
 
 .lq-bubble { --ok: #16733e; --bad: #c2412d; --ink: #172d26; position: relative; width: min(100%, 40rem);
-  /* A clear Arabic face for questions and numbers (IBM Plex Sans Arabic, SIL OFL). */
-  font-family: "IBM Plex Sans Arabic", "Tajawal", system-ui, sans-serif; font-weight: 500;
+  font-family: var(--site-font); font-weight: 500;
   margin-top: auto; flex: none; /* bottom of the video, but scrolls instead of losing its top */
   padding: clamp(.9rem, 2vw, 1.4rem); border-radius: 1.6rem 1.6rem .5rem 1.6rem; background: #fffdf8; color: var(--ink);
   box-shadow: 0 24px 60px -18px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .6) inset;

@@ -102,14 +102,14 @@
 @media (prefers-reduced-motion: reduce) { .bk-flow path { animation: none; stroke-dasharray: 2 22; } }
 .bk-lever line { stroke: #16a34a; stroke-width: 10; stroke-linecap: round; }
 
-.bk-reading { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, .94); border: 1px solid #f59e0b; color: #7c4a03; font: 700 max(10px, 1.3cqw)/1.35 ui-sans-serif, system-ui, sans-serif; white-space: nowrap; direction: ltr; box-shadow: 0 1px 3px rgba(0,0,0,.15); pointer-events: none; }
+.bk-reading { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, .94); border: 1px solid #f59e0b; color: #7c4a03; font: 700 max(10px, 1.3cqw)/1.35 var(--site-font); white-space: nowrap; direction: ltr; box-shadow: 0 1px 3px rgba(0,0,0,.15); pointer-events: none; }
 .bk-reading.bk-volt { border-color: #2563eb; color: #1e3a8a; }
 .bk-reading.bk-ohm { border-color: #7c3aed; color: #4c1d95; }
 
 .bk-hit { aspect-ratio: 2.4; }
 .bk-hit button { width: 100%; height: 100%; border: 2px dashed rgba(37, 99, 235, .55); border-radius: 8px; background: rgba(37, 99, 235, .05); cursor: crosshair; }
 .bk-hit.is-active button { border-style: solid; background: rgba(37, 99, 235, .1); }
-.bk-switch button { padding: 1px 7px; border: 2px solid #dc2626; border-radius: 999px; background: #fff; color: #dc2626; font: 800 max(10px, 1.3cqw)/1.3 ui-sans-serif, system-ui; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.bk-switch button { padding: 1px 7px; border: 2px solid #dc2626; border-radius: 999px; background: #fff; color: #dc2626; font: 800 max(10px, 1.3cqw)/1.3 var(--site-font); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 .bk-switch.is-closed button { border-color: #16a34a; color: #16a34a; }
 
 .bk-needle { width: 0; height: 0; }
@@ -125,7 +125,7 @@
 .bk-terminal.is-picked button { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, .45); }
 .bk-wires path { fill: none; stroke: #d9b400; stroke-width: 9; stroke-linecap: round; }
 .bk-wires path.is-hot { stroke: #dc2626; }
-.bk-rank button { width: max(28px, 5cqw); aspect-ratio: 1; border: 3px dashed #16a34a; border-radius: 50%; background: rgba(255, 255, 255, .7); color: #064c3b; font: 800 max(13px, 2.2cqw)/1 ui-sans-serif, system-ui; cursor: pointer; }
+.bk-rank button { width: max(28px, 5cqw); aspect-ratio: 1; border: 3px dashed #16a34a; border-radius: 50%; background: rgba(255, 255, 255, .7); color: #064c3b; font: 800 max(13px, 2.2cqw)/1 var(--site-font); cursor: pointer; }
 .bk-drift circle { fill: #2563eb; opacity: .8; }
 .bk-iv .bk-chord { stroke: #7c3aed; stroke-width: 4; stroke-dasharray: 10 8; }
 .bk-iv .bk-guide { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 4 6; }

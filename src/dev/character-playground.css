@@ -1,7 +1,6 @@
-@import url('@fontsource/tajawal/400.css');
-@import url('@fontsource/tajawal/700.css');
+@import '@fontsource-variable/alexandria';
 
-:root { font-family: 'Tajawal', system-ui, sans-serif; color: #173d31; background: #f3f5ef; font-synthesis: none; -webkit-font-smoothing: antialiased; }
+:root { font-family: 'Alexandria Variable', system-ui, sans-serif; color: #173d31; background: #f3f5ef; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, select, input, textarea { font: inherit; }
