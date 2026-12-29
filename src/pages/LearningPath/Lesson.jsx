@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {usePlace} from "./cursor";
 import {PlanStrip} from "../StudyPlan/PlanStrip";
 import {useDraft} from "./useDraft";
-import { Link,useSearchParams } from "react-router-dom";
+import { Link,useLocation,useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Trophy,
 } from "lucide-react";
+import {useVoiceLesson} from "../../voice/bridge";
 import { bookUrl, nameOf } from "../StudyPlan/course";
 import MathText from "../Quizzes/MathText";
 import { findLesson, isDone, lessonUrl, subjectUrl } from "./Trail";
@@ -166,6 +167,14 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
     if(a==="quiz"&&(!lesson.practice||lesson.board&&!lesson.board.completed&&!isDone(lesson)))return "intro";
     return ["summary","practice","quiz","exam"].includes(a)?a:"intro";
   });
+  const route=useLocation();
+  useEffect(()=>{
+    if(!route.state?.niprasVoice||params.has("plan"))return;
+    const target=params.get("activity");
+    change(["summary","practice","exam"].includes(target)?target:"intro");
+    setFeedback(null);
+  },[route.key]);
+  useVoiceLesson(lesson,nameOf(subject),unit.name,phase);
   usePlace(true,phase);
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState(false);

@@ -1,4 +1,5 @@
 import "./config/dns.js";
+import {attachVoice} from "./voice/live.js";
 import "./config/env.js";
 import { localSignupEnabled } from "./config/localSignup.js";
 import { createApp } from "./app.js";
@@ -21,6 +22,7 @@ const startServer = async () => {
   maintenance.unref();
   const host = localSubscriptionOverrideEnabled() || localSignupEnabled() ? "127.0.0.1" : undefined;
   const server = app.listen(PORT, host, () => console.log(`Server running on port ${PORT}`));
+  attachVoice(server);
   server.on("error", (error) => {
     console.error("Server failed to start:", error.message);
     process.exit(1);

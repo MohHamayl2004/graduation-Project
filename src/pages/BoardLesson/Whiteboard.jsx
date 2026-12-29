@@ -1,3 +1,4 @@
+import {useVoiceBoard} from "../../voice/bridge";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
@@ -22,7 +23,7 @@ const voiceOf = (lesson, id) => `${import.meta.env.BASE_URL}audio/board-${lesson
 import {rateOfChangePart1} from "../../data/boards/rateOfChangePart1.js";
 import part1Timings from "../../data/boards/rateOfChangePart1.timings.json";
 const content={[rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings}};
-export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
+export default function Whiteboard({code,initial,limit,onBeat}){
   const {lesson,timings}=content[code];
   const [first]=useState(initial);
 
@@ -48,7 +49,7 @@ export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
   const offsets=useMemo(()=>lesson.steps.map((_,i)=>lesson.steps.slice(0,i).reduce((n,s)=>n+s.beats.length,0)),[lesson]);
   const notify=useRef(onBeat);
   notify.current=onBeat;
-  useEffect(()=>onHeading(started?step.heading+" · "+beat.say:""),[started,step,beat,onHeading]);
+  const [held,hold]=useState(false);
   const ended=useRef(false);
   const complete=(s,b)=>{
     const index=offsets[s]+b;
@@ -72,7 +73,7 @@ export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
       if (next.beat !== b || next.wrote !== wrote || next.wait !== wait) setPos(now.current = { step: s, ...next });
     };
     const loop = () => { tick(); if (!el.paused) frame = requestAnimationFrame(loop); };
-    el.onplay = () => { setPlaying(true); setOver(false); cancelAnimationFrame(frame); loop(); };
+    el.onplay = () => { hold(false); setPlaying(true); setOver(false); cancelAnimationFrame(frame); loop(); };
     el.onpause = () => setPlaying(false);
     el.ontimeupdate = () => { if (!el.paused) tick(); }; // animation frames stop in a background tab
     el.onended = () => {
@@ -127,10 +128,10 @@ export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
   const graded = lesson.steps.flatMap((s) => s.beats.map((b, i) => ({ ask: b.ask, id: `${s.id}-${i}` }))).filter((b) => b.ask && !b.ask.reply);
   const firstTry = graded.filter((b) => answers[b.id] === b.ask.answer).length;
   useEffect(() => { // time to read the reply, then the teacher goes on
-    if (!solved) return;
+    if (!solved||held) return;
     const timer = setTimeout(() => goOn.current(), ask.reply ? 2600 : 1500);
     return () => clearTimeout(timer);
-  }, [solved, ask]);
+  }, [solved, ask, held]);
   const waits = started && !finished && !ask && (!speaks || (last && over));
   const main = !started ? () => go(first.step,first.beat) : asking ? () => {} : waits ? forward : toggle;
   useEffect(() => {
@@ -140,6 +141,7 @@ export default function Whiteboard({code,initial,limit,onHeading,onBeat}){
   });
 
   const page = useMemo(() => boardAt(lesson, started ? pos : { step: 0, beat: 0, wrote: 0 }), [lesson, pos, started]);
+  useVoiceBoard({page,pos,step,beat,lesson,audio,playing,started,finished,asking,solved,go,main,back,hold});
   const Figure = figures[page.figure];
   const board = useRef(null);
   const sheet = useRef(null);

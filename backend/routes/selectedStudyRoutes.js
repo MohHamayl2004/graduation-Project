@@ -70,8 +70,7 @@ function bookResults(books){
   }
   return results;
 }
-router.get("/",asyncHandler(async(req,res)=>{
-  const user = req.user;
+export async function studySnapshot(user){
   const [progress,plans,records,books,assessment] = await Promise.all([
     evidence(user),FocusPlan.find(scope(user)).sort({_id:-1}).lean(),
     user.stream==="scientific" ? RateAttempt.find({owner:user._id}).sort({createdAt:1,_id:1}).lean() : [],
@@ -105,7 +104,10 @@ router.get("/",asyncHandler(async(req,res)=>{
     if(r.answered&&progress.states[id]==="available")progress.states[id]="in_progress";
   if ((rate.answered || rate.summary || books.some(b=>b.lessonId==="1-1")) && progress.states[RATE]==="available")
     progress.states[RATE]="in_progress";
-  res.json({...progress,subjects,attempts, performance:report(scores), legacySets:user.stream==="scientific"?legacySets:{}, reports,bank:user.stream==="scientific"?bankIds:{}, rate, books, plans, personalizedAt:assessment?.completedAt || null});
+  return {...progress,subjects,attempts, performance:report(scores), legacySets:user.stream==="scientific"?legacySets:{}, reports,bank:user.stream==="scientific"?bankIds:{}, rate, books, plans, personalizedAt:assessment?.completedAt || null};
+}
+router.get("/",asyncHandler(async(req,res)=>{
+  res.json(await studySnapshot(req.user));
 }));
 
 router.post("/plans/:id/move",asyncHandler(async(req,res)=>{

@@ -1,0 +1,50 @@
+.nv-board,.nv-float{--nv-green:#046350;color:#103f36;font-size:15px;line-height:1.6;min-width:0;text-align:start}
+.nv-float{position:fixed;z-index:1150;bottom:max(16px,env(safe-area-inset-bottom));left:14px;max-width:calc(100vw - 28px)}
+.nv-tutor{bottom:140px}
+.nv-tutor:has(.nv-panel){bottom:12px}
+:is(.nv-board,.nv-float) button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;border-radius:14px;color:var(--nv-green);font-weight:600}
+:is(.nv-board,.nv-float) button:hover:not(:disabled){background:#d3eee4;color:#023e30}
+.nv-panel button:disabled{opacity:.48}
+.nv-panel button svg{width:19px;height:19px}
+.nv-avatar{position:relative;display:block;height:74px;width:68px;flex:none}
+.nv-avatar .teacher-avatar{background:#d8f5e9;border:0;box-shadow:none;border-radius:18px}
+.nv-avatar canvas{width:100%;height:100%}
+.nv-float .nv-start{background:#064c3b;color:white;padding:6px 13px;box-shadow:0 5px 18px #153b3033;border-radius:22px}
+.nv-start .nv-avatar{width:50px;height:55px}
+.nv-board .nv-start{width:100%;background:#e8f6ef;padding:10px 14px;justify-content:start;gap:14px}
+.nv-panel{display:flex;flex-direction:column;gap:10px;padding:12px;background:white;border:1px solid #cbe4d8;border-radius:22px;overflow:auto;overscroll-behavior:contain}
+.nv-float .nv-panel{width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 40px);box-shadow:0 12px 48px #102c2130}
+.nv-board .nv-panel{background:#f1f9f5}
+.nv-panel header,.nv-panel footer,.nv-panel form{display:flex;align-items:center;gap:4px;flex:none}
+.nv-panel header>div{flex:1;min-width:0;padding-inline:4px}
+.nv-panel small{display:block;font-size:12px;overflow-wrap:anywhere}
+.nv-panel [data-phase=listening],.nv-panel [role=alert]{color:#ad3329}
+.nv-panel [data-phase=thinking]{animation:nv-pulse 1s ease-in-out infinite alternate}
+.nv-prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px;background:#edf7f3;padding:10px;border-radius:14px;font-size:13px}
+.nv-prefs input,.nv-prefs select{width:100%;min-width:0;accent-color:var(--nv-green)}
+.nv-prefs select{padding:6px;background:white;border-radius:10px;min-height:44px}
+.nv-prefs small{grid-column:1/-1}
+.nv-messages{overflow:auto;overscroll-behavior:contain;min-height:106px;max-height:34dvh;padding:4px;scrollbar-width:thin}
+.nv-messages p{background:#e3f3eb;width:fit-content;max-width:92%;padding:9px 13px;margin-bottom:9px;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto}
+.nv-messages p[data-user=true]{background:var(--nv-green);color:white}
+.nv-panel[dir=rtl] p[data-user=true]{margin-right:auto}
+.nv-panel[dir=ltr] p[data-user=true]{margin-left:auto}
+.nv-panel form{border:1px solid #98c5b6;background:white;padding:4px;border-radius:16px}
+.nv-panel input{min-width:0;flex:1;padding:6px;font-size:16px}
+.nv-panel form button,.nv-panel button[aria-pressed=true]:first-child{background:var(--nv-green);color:white}
+.nv-panel footer{justify-content:space-between}
+.nv-panel footer button{background:#e6f3ee;padding-inline:10px}
+.nv-panel .nv-continue{border:1px solid #80bba8}
+@keyframes nv-pulse{to{opacity:.55}}
+@media(max-width:480px){.nv-panel{padding:8px;font-size:14px}.nv-float{bottom:88px}.nv-float:has(.nv-panel){bottom:10px}.nv-start .nv-avatar{height:44px;width:40px}.nv-avatar{width:47px;height:57px}.nv-panel header{gap:0}.nv-panel footer button{padding-inline:7px}.nv-panel header button{min-width:40px}.nv-float .nv-start{padding:4px 8px}.nv-tutor{bottom:150px}}
+@media(prefers-reduced-motion:reduce){.nv-panel [data-phase=thinking]{animation:none}}
+
+.nv-mini,.nv-panel footer small{display:flex;align-items:center;gap:6px}
+.nv-mini{flex-wrap:wrap}
+.nv-mini .nv-start{flex:1}
+.nv-panel footer small{line-height:1.5;color:#086048}
+.nv-panel footer small svg{flex-shrink:0}
+.nv-panel footer button.nv-end:first-child,.nv-mini button.nv-end{background:#a92e29;color:white;padding:7px 12px;white-space:nowrap}
+.nv-mini button.nv-end svg{width:16px}
+.nv-panel [data-phase=recording]{color:#a92e29;font-weight:700}
+@media(max-width:420px){.nv-panel footer{flex-wrap:wrap}.nv-panel footer small{font-size:11px}.nv-panel footer button.nv-end:first-child{padding-inline:7px}}

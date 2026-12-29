@@ -13,11 +13,11 @@ import { HandPoseController } from './HandPoseController.js';
 // timeScale: run the character's clock faster or slower (the video's playback rate).
 // onAfterFrame: called after the controllers each frame (also while paused), to pose on top of them.
 // settleKey: change it (for example on a seek) to let a paused character take its new pose, then hold it.
-export const CharacterViewport = forwardRef(function CharacterViewport({ state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, timeScale = 1, onAfterFrame, settleKey, preferences }, forwardedRef) {
+export const CharacterViewport = forwardRef(function CharacterViewport({ state = 'idle', framing = 'full', className = '', onReady, onError, onFrame, reducedMotion, outline = true, paused = false, sleepWhenPaused = false, timeScale = 1, onAfterFrame, settleKey, preferences }, forwardedRef) {
   const shared = useContext(TeacherSettings);
   const { quality = 'balanced', autoQuality = true, naturalIdle = true, intensity = .8, motion: movement = 1 } = preferences ?? shared;
   const host = useRef(null), runtime = useRef(null), props = useRef(null);
-  props.current = { state, framing, onReady, onError, onFrame, reducedMotion: movement === 0 || reducedMotion, outline, paused, timeScale, onAfterFrame, quality, autoQuality, naturalIdle, intensity };
+  props.current = { state, framing, onReady, onError, onFrame, reducedMotion: movement === 0 || reducedMotion, outline, paused, sleepWhenPaused, timeScale, onAfterFrame, quality, autoQuality, naturalIdle, intensity };
   useImperativeHandle(forwardedRef, () => ({
     getControllers: () => runtime.current?.controllers || null,
     setCharacter: id => runtime.current?.load(id),
@@ -141,7 +141,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ state =
       renderer.domElement.addEventListener('webglcontextlost', contextLost); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%'; element.appendChild(renderer.domElement);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x84948a, 2.5));
       const light = new THREE.DirectionalLight(0xfff1df, 3); light.position.set(2, 3, 4); scene.add(light);
-      observer = new ResizeObserver(resize); observer.observe(element);
+      observer = new ResizeObserver(()=>{resize();if(props.current.sleepWhenPaused)runtime.current?.wake?.()}); observer.observe(element);
       runtime.current.configure(); load(AVATARS.teacher);
       const render = now => {
         if (disposed || !visible || document.hidden) return;
@@ -180,6 +180,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ state =
           silhouette.setEnabled(props.current.outline && budget.current !== 'low' && !current?.rig.calibration.upperBody);
           silhouette.render(renderer, scene, camera);
           renderCount++;
+          if(freeze&&props.current.sleepWhenPaused)cancelAnimationFrame(frame);
           if (!freeze && !reduced && budget.sample(now)) updateQuality();
         } catch (reason) { fail(reason); }
       };
@@ -189,6 +190,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ state =
         budget.reset();
         if (!disposed && visible && !document.hidden) frame = requestAnimationFrame(render);
       };
+      runtime.current.wake=resume;
       intersection = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting && entry.intersectionRatio > 0;
         resume();
@@ -206,6 +208,7 @@ export const CharacterViewport = forwardRef(function CharacterViewport({ state =
       renderer?.dispose(); renderer?.forceContextLoss(); renderer?.domElement.remove(); runtime.current = null;
     };
   }, []);
+  useEffect(()=>{if(sleepWhenPaused){runtime.current?.resettle?.();runtime.current?.wake?.()}},[sleepWhenPaused,paused,state]);
   useEffect(() => { runtime.current?.configure?.(); }, [quality, autoQuality]);
   useEffect(() => { runtime.current?.controllers?.animation.configure({ naturalIdle, intensity }); }, [naturalIdle, intensity]);
   useEffect(() => { runtime.current?.controllers?.animation.setState(state); }, [state]);

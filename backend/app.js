@@ -1,3 +1,4 @@
+import voiceRoutes from "./voice/routes.js";
 import selectedStudyRoutes from "./routes/selectedStudyRoutes.js";
 import pathRoutes from "./routes/pathRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
@@ -48,6 +49,7 @@ export function createApp() {
   app.use("/api/study-plan", ...featureAccess, studyPlanRoutes);
   app.use("/api/activity",activityRoutes);
   app.use("/api/focus",focusRoutes);
+  app.use("/api/voice", ...featureAccess, voiceRoutes);
   app.use("/api/selected-study", ...featureAccess, selectedStudyRoutes);
   app.use("/api/path",...featureAccess,pathRoutes);
   app.use("/api/learning", ...featureAccess, learningRoutes);
