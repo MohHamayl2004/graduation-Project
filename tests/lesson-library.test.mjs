@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { subjects, filterSubjects, filterLessons } from "../src/pages/Lectures/library.js";
 
-test("library lists the math videos, the three textbook lessons with the full unit, and the physics book", () => {
+test("library omits lesson videos and lists the board, the three textbook lessons with the full unit, and the physics book", () => {
   assert.equal(subjects.length, 2);
   assert.equal(subjects[0].name, "الرياضيات");
-  assert.deepEqual(subjects[0].videos.map((v) => v.to), ["/interactive/1-1-stickman", "/lectures/videos/lesson-20261117"]);
+  assert.deepEqual(subjects[0].videos.map((v) => v.to), []);
   assert.deepEqual(subjects[0].boards.map((b) => b.to), ["/interactive/board/1-1-p1"]);
   assert.equal(subjects[0].lessons[0].to, "/lesson/1-1");
   assert.equal(subjects[0].lessons[0].title, "متوسط التغير");

@@ -1,0 +1,30 @@
+.embedded-board{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.embedded-board.expanded{position:fixed;inset:0;background:white;padding:12px;overflow:auto;z-index:1300;overscroll-behavior:contain}
+.board-menu{display:flex;flex-wrap:wrap;gap:8px}
+.board-menu button,.embedded-board .bd-icon,.embedded-board .bd-chapters button,.embedded-board .wb-bar button{min-height:44px;min-width:44px}
+.board-menu button{background:#e2f4ed;color:#065746;padding:6px 12px;border-radius:12px}
+.embedded-board .bd-page{height:76vh;height:76dvh;min-height:560px;border-radius:16px;grid-template-columns:minmax(0,1fr)}
+.embedded-board.expanded .bd-page{height:calc(100dvh - 125px)}
+.embedded-board .wb{overflow:auto}
+.embedded-board .wb-bar{flex-wrap:wrap}
+.embedded-board .wb-bar>div{flex-wrap:wrap;max-width:100%}
+.embedded-board .rate-tutor{position:static;max-height:none}
+@media(max-width:760px){.embedded-board .bd-page{height:auto;grid-template-rows:auto auto minmax(360px,55dvh) auto}.embedded-board .wb{margin:0 3px}.embedded-board .bd-top{flex-wrap:wrap}.embedded-board .wb-bar p{flex-basis:100%}}
+
+.embedded-board .wb-page .bd-top label{display:grid}
+.embedded-board .bd-top select{min-height:44px}
+.embedded-board .wb-bar>div{height:auto;min-height:58px}
+.embedded-board .wb-sheet{min-width:0;width:100%}
+.embedded-board .rate-tutor textarea{display:block;padding:12px;width:100%;border-radius:12px;font-size:16px;margin:8px 0}
+.embedded-board .wb-bar .wb-choice{min-width:64px}
+.embedded-board .wb-bar p{height:auto;max-height:9em}
+.embedded-board .wb{align-items:safe center}
+.embedded-board .bd-chapters{flex-wrap:wrap}
+.embedded-board .bd-chapters button{white-space:normal}
+
+@media(max-width:820px){
+  .embedded-board .wb-bar{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+  .embedded-board .wb-bar>div{width:100%;justify-content:center}
+  .embedded-board .wb-bar p{min-width:0;overflow-wrap:anywhere}
+  .embedded-board .bd-page{height:auto;grid-template-rows:auto auto minmax(320px,48dvh) auto}
+}

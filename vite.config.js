@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
     // workflow sets NIPRAS_BASE_PATH. Local development stays at /.
     base: env.NIPRAS_BASE_PATH || "/",
     plugins: [react()],
+    // Both lazy-loaded lesson and tutor routes use the math editor.
+    optimizeDeps: { entries: ["index.html"], include: ["mathlive", "page-flip"] },
     server: {
       fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/backend/data/rateExam.json","**/backend/data/mathBank.json","**/scripts/import_math_pdf.py","**/backend/data/mathAnswers.json", "**/output/pdf/**", "**/.local/**"] },
       host: "127.0.0.1", proxy,

@@ -42,9 +42,9 @@ export default {
         }
       },
       fontFamily: {
-        display: ["Tajawal", "system-ui", "sans-serif"],
-        sans: ["Tajawal", "system-ui", "sans-serif"],
-        arabic: ["'Tajawal'", "system-ui", "sans-serif"]
+        display: ["'Alexandria Variable'", "system-ui", "sans-serif"],
+        sans: ["'Alexandria Variable'", "system-ui", "sans-serif"],
+        arabic: ["'Alexandria Variable'", "system-ui", "sans-serif"]
       },
       fontSize: {
         xs: ["0.75rem", { lineHeight: "1.5" }],

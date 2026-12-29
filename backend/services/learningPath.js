@@ -1,3 +1,4 @@
+import {boardProgress,advanceBoard} from "../../shared/boards.js";
 import {banks as examBanks,RATE} from "./focusedStudy.js";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
@@ -125,16 +126,7 @@ export function pathView({ subjects, plan, record, activity = {}, rules = {}, no
           const n = nodes[l.id] || {},
             bank = banks.get(l.id) || empty;
           const { pass, threshold } = criteria(id, l.id, rules);
-          const video =
-            l.id === first
-              ? {
-                  ...videoAsset,
-                  resume: n.play?.resume || 0,
-                  watched: n.play?.watched || 0,
-                  threshold,
-                  completed: (n.play?.watched || 0) >= threshold,
-                }
-              : null;
+          const board=boardProgress(l.id,n.boards);
           const reported = !!(n.reported || (!l.path && plan?.reportedDone?.includes(l.id)));
           const completed = !!n.passed || reported;
           const earlier = i++ < start;
@@ -146,7 +138,7 @@ export function pathView({ subjects, plan, record, activity = {}, rules = {}, no
               : "completed"
             : needs
               ? "revision"
-              : n.play || n.practice
+              : board?.parts.some(p=>p.cursor) || n.play || n.practice
                 ? "in_progress"
                 : "available";
           if (!earlier && !completed && !suggested) {
@@ -162,7 +154,7 @@ export function pathView({ subjects, plan, record, activity = {}, rules = {}, no
             reported,
             reading: reported,
             pass,
-            video,
+            board,
             score: n.score ?? null,
             readingReviews: n.readingReviews?.length || 0,
             practice: !!n.practice,
@@ -213,7 +205,9 @@ export function applyStep(ctx, id, input) {
     if (!record.badges.includes(name)) record.badges.push(name);
   };
   let feedback;
-  if (kind === "video" && lesson.video) recordVideo(node, input, now);
+  if (kind === "board") {
+    if(!advanceBoard(id,node,input,now))throw invalid("تابع من آخر خطوة محفوظة في السبورة.");
+  }
   else if (kind === "reading" && !lesson.questions.length) node.reported = true;
   else if (kind === "reviewReading" && !lesson.questions.length && lesson.reported) {
     if (typeof input.attemptId !== "string" || !/^[a-zA-Z0-9_-]{8,80}$/.test(input.attemptId)) throw invalid("محاولة غير صالحة.");
@@ -222,8 +216,8 @@ export function applyStep(ctx, id, input) {
       node.readingReviews.push({id:input.attemptId,at:+now});
   }
   else if (["practice", "quiz"].includes(kind) && lesson.questions.length) {
-    if (kind === "quiz" && (!node.practice || (lesson.video && !lesson.video.completed)))
-      throw invalid("أكمل المشاهدة والتدريب أولًا.");
+    if (kind === "quiz" && (!node.practice || (!node.passed && lesson.board && !lesson.board.completed)))
+      throw invalid("أكمل شرح السبورة والتدريب أولًا.");
     const { attemptId } = input;
     if (
       attemptId !== undefined &&
@@ -253,7 +247,8 @@ export function applyStep(ctx, id, input) {
     feedback = { correct, total: items.length, score, explanations: items.map((q) => q.explanation) };
     node.history = [
       ...(node.history || []),
-      { attemptId, kind, review: Boolean(node.passed || node.reported), at: +now, feedback: { correct, total: items.length, score } },
+      { attemptId, kind, planId:input.planId,session:input.session,
+        items:items.map(q=>({number:kind+":"+q.id,answer:answers[q.id],correct:answers[q.id]===q.key})), review: Boolean(node.passed || node.reported), at: +now, feedback: { correct, total: items.length, score } },
     ];
     if (kind === "practice") {
       node.practice = true;
@@ -278,7 +273,7 @@ export function applyStep(ctx, id, input) {
           grant("mastery", 10);
           badge("إتقان");
         }
-        if (lesson.video?.completed) grant("video", 5);
+        if (lesson.board?.completed && !record.grants["video-"+id]) grant("board", 5);
         if (ctx.activity?.current >= 3) {
           badge("مثابرة");
           grant("streak", 10, "three");

@@ -146,16 +146,12 @@ test(
     await a.post(first, { kind: "practice", answers: {} }, 400);
     await a.post(first, { kind: "practice", answers: { ...practiceAnswers("1-1"), extra: 0 } }, 400);
 
-    const skipped = await a.post(first, {
-      kind: "video",
-      position: videoAsset.duration,
-      seeking: true,
-      watched: 1,
-      xp: 900,
-    });
-    assert.equal(lesson(skipped, first).video.completed, false);
-    assert.equal(lesson(await a.view(), first).video.resume, videoAsset.duration);
-    assert.equal(skipped.xp, 0);
+    const beat={kind:"board",code:"1-1-p1",index:0};
+    await a.post(first,{...beat,index:72},400);
+    await a.post(first,{...beat,code:"wrong"},400);
+    await a.post(first,beat);
+    await a.post(first,beat);
+    assert.equal(lesson(await a.view(),first).board.parts[0].cursor,1);
     const practice = {
       kind: "practice",
       answers: practiceAnswers("1-1"),
@@ -175,6 +171,11 @@ test(
     }
     assert.ok(evidence.play.watched >= 0.9);
     await LearningPath.updateOne(pathKey(a.user), { $set: { ["nodes." + first + ".play"]: evidence.play } });
+    assert.equal(lesson(await a.view(),first).board.completed,false);
+    await a.post(first, {kind:"quiz",answers:quizAnswers()},400);
+    await LearningPath.updateOne(pathKey(a.user),{$set:{["nodes."+first+".boards.1-1-p1.cursor"]:72}});
+    await a.post(first,{...beat,index:72});
+    assert.equal(lesson(await a.view(),first).board.completed,true);
     const failed = await a.post(first, {
       kind: "quiz",
       answers: quizAnswers(false),
@@ -207,7 +208,7 @@ test(
     const other = await b.view({ owner: String(a.user._id) });
     assert.equal(other.xp, 0);
     assert.equal(lesson(other, second).state, "available");
-    assert.equal(lesson(other, first).video.resume, 0);
+    assert.equal(lesson(other, first).board.parts[0].cursor, 0);
 
     const plan = await b.setPlan({
       subjectId: "math",
@@ -240,7 +241,7 @@ test(
     assert.equal(after.nextId,first);
     const firstBook = await c.view();
     const bookLesson = firstBook.subjects[0].units[0].lessons[0];
-    assert.equal(bookLesson.video, null);
+    assert.equal(bookLesson.board, null);
     const reading = await c.post(bookLesson.id, { kind: "reading", score: 100, passed: true });
     assert.equal(reading.xp, 0);
     assert.equal(lesson(reading, bookLesson.id).reported, true);

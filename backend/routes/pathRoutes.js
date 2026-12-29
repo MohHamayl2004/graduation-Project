@@ -45,7 +45,16 @@ router.post(
     const key = pathKey(req.user);
     for (let attempt = 0; attempt < 4; attempt++) {
       const ctx = await context(req.user, key);
-      const result = applyStep(ctx, req.params.lessonId, req.body);
+      const {planId,session,...body}=req.body||{};
+      if(planId && ["practice","quiz"].includes(body.kind)){
+        const {FocusPlan,scope}=await import("../services/focusedStudy.js");
+        const plan=typeof planId==="string"&&/^[a-f0-9]{24}$/.test(planId)&&await FocusPlan.findOne({...scope(req.user),_id:planId}).lean();
+        const s=Number.isInteger(session)&&plan?.sessions?.[session];
+        if(!s||s.lessonId!==req.params.lessonId||!s.activities.some(a=>a.id===body.kind))
+          throw new ApiError(400,"PLAN","النشاط خارج هذه الجلسة");
+        Object.assign(body,{planId,session});
+      }
+      const result = applyStep(ctx, req.params.lessonId, body);
       ctx.record.markModified("nodes");
       ctx.record.markModified("grants");
       try {

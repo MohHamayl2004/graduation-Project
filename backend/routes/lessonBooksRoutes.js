@@ -29,7 +29,14 @@ export function createLessonBooksRouter({ model = LessonBookProgress, guard = pr
     const { activityId, answer } = req.body || {};
     const correct = evaluateBookAnswer(req.params.lessonId, activityId, answer);
     if (correct === null) throw badRequest();
-    const update = { $push: { attempts: { $each: [{ activityId, answer: answer.trim(), correct, at: new Date() }], $slice: -100 } }, ...(correct ? { $addToSet: { completedActivities: activityId } } : {}) };
+    const {planId,session}=req.body;
+    if(planId!==undefined){
+      const {FocusPlan,scope}=await import("../services/focusedStudy.js");
+      const plan=typeof planId==="string"&&/^[a-f0-9]{24}$/.test(planId)&&await FocusPlan.findOne({...scope(req.user),_id:planId}).lean();
+      const s=Number.isInteger(session)&&plan?.sessions?.[session];
+      if(!s||s.lessonId!=="math-u"+req.params.lessonId.replace("-","-l"))throw badRequest();
+    }
+    const update = { $push: { attempts: { $each: [{ activityId,planId,session, answer: answer.trim(), correct, at: new Date() }] } }, ...(correct ? { $addToSet: { completedActivities: activityId } } : {}) };
     const progress = await appendAttempts(model,{owner:req.user._id,lessonId:req.params.lessonId},update,req.body.eventId);
     res.json({ correct, progress });
   }));

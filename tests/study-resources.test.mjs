@@ -32,9 +32,9 @@ test("study-plan resources point at real lessons and real content", () => {
   }
 });
 
-test("the rate-of-change lesson links its board lesson, video, quiz and interactive lesson", () => {
+test("the rate-of-change lesson links its board lesson, quiz and interactive lesson", () => {
   const r = studyResources["math-u1-l1"];
   assert.equal(r.explanation[0].to, "/interactive/board/1-1-p1");
-  assert.equal(r.explanation[1].to, "/interactive/1-1-stickman");
+  assert.ok(!r.explanation.some(x=>x.kind==="video"));
   assert.equal(r.quiz[0].to, "/quizzes?quiz=rate-of-change");
 });

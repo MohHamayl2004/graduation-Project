@@ -1,3 +1,4 @@
+import {usePlace} from "../LearningPath/cursor";
 import { useEffect, useRef, useState } from "react";
 import BookNavigation,{BookPlan} from "../Lesson/BookNavigation";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -115,6 +116,7 @@ function Exercise({ activity, code, token, onProgress }) {
   );
 }
 function LessonView({ lesson, token }) {
+  usePlace(true);
   const [step, setStep] = useState(0),
     [progress, setProgress] = useState(null),
     [status, setStatus] = useState("loading"),

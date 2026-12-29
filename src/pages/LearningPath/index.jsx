@@ -1,6 +1,7 @@
+import {Places,usePlace} from "./cursor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, CalendarDays, Library, RefreshCw, Star, Trophy } from "lucide-react";
+import { ArrowRight, CalendarDays, RefreshCw, Star, Trophy } from "lucide-react";
 import Sidebar from "../../components/layout/Sidebar";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../services/api";
@@ -56,6 +57,7 @@ function Progression({ auth }) {
   const [params] = useSearchParams();
   const lessonId = params.get("lesson"),
     subjectId = params.get("subject");
+  const [places,setPlaces]=useState({});
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
@@ -74,9 +76,9 @@ function Progression({ auth }) {
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    request("/path", { signal: controller.signal })
+    Promise.all([request("/path", {signal:controller.signal}),request("/selected-study/cursor",{signal:controller.signal}).catch(()=>({}))])
       .then((value) => {
-        if (!controller.signal.aborted) setData(value);
+        if (!controller.signal.aborted){setData(value[0]);setPlaces(value[1])}
       })
       .catch((reason) => {
         if (!controller.signal.aborted) setError(reason.message);
@@ -93,13 +95,14 @@ function Progression({ auth }) {
   const unit = subject?.units.find((u) => u.lessons.some((l) => l.id === lessonId));
   const lesson = unit?.lessons.find((l) => l.id === lessonId);
 
+  usePlace(!!subject&&!lessonId);
   // Serialize heartbeats and grading so an older video response cannot roll back a passing score.
   function save(body) {
     const write = queue.current.then(async () => {
       const result = await request("/path/" + encodeURIComponent(lessonId), {
         method: "POST",
         body: JSON.stringify(body),
-        keepalive: body.kind === "video",
+        keepalive: body.kind === "board",
       });
       setData(result);
       const updated = result.subjects.find((s) => s.id === subject.id);
@@ -112,7 +115,7 @@ function Progression({ auth }) {
             (reward > 0 ? " كسبت " + reward + " نقطة خبرة." : ""),
         );
       }
-      if (body.kind !== "video" || after?.video?.completed !== lesson.video?.completed) {
+      if (body.kind !== "board" || after?.board?.completed !== lesson.board?.completed || body.boundary) {
         window.dispatchEvent(new Event("nipras:plan-change"));window.dispatchEvent(new Event("nipras:learning"));
       }
       return result;
@@ -135,18 +138,15 @@ function Progression({ auth }) {
           ) : (
             <span>الصف الثاني عشر · {streamLabel(auth.user.stream)}</span>
           )}
-          <Link to="/library">
-            <Library size={17} />
-            مكتبة الفيديو
-          </Link>
-          <Link to="/study-plan">
+          {lesson&&<Link to="/lectures">جميع الدروس</Link>}
+          {!params.has("plan")&&<Link to="/study-plan">
             <CalendarDays size={17} />
             خطتي
-          </Link>
+          </Link>}
         </nav>
         {!data ? (
           <div className="lp-empty">
-            <h1>دروسي · مكتبة الفيديو</h1>
+            <h1>دروسي</h1>
             <p role="status">{error || "نحمّل مسارك الدراسي…"}</p>
             {error && (
               <button className="lp-btn" onClick={() => retry((n) => n + 1)}>
@@ -161,10 +161,10 @@ function Progression({ auth }) {
             <p>
               {unavailable
                 ? "اختر من المواد المتاحة لك."
-                : "لا يتوفر حتى الآن ترتيب موثّق لدروس هذا الفرع. يمكنك استخدام المكتبة والمعلّم."}
+                : "لا يتوفر حتى الآن ترتيب موثّق لدروس هذا الفرع. يمكنك استخدام المعلّم الذكي."}
             </p>
-            <Link className="lp-btn" to={unavailable ? "/lectures" : "/library"}>
-              {unavailable ? "دروسي" : "مكتبة الفيديو"}
+            <Link className="lp-btn" to={unavailable ? "/lectures" : "/ai-tutor"}>
+              {unavailable ? "دروسي" : "المعلّم الذكي"}
             </Link>
           </div>
         ) : (
@@ -183,7 +183,7 @@ function Progression({ auth }) {
               </header>
             )}
             {lesson ? (
-              <Lesson key={lesson.id} {...{ lesson, unit, subject, request, save, celebration }} />
+              <Places.Provider value={places}><Lesson key={lesson.id} {...{ lesson, unit, subject, request, save, celebration }} /></Places.Provider>
             ) : subject ? (
               <Trail owner={auth.user._id || auth.user.id} key={subject.id} subject={subject} nextId={data.nextId} />
             ) : (

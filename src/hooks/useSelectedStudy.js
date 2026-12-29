@@ -18,9 +18,9 @@ export function useSelectedStudy(path = "") {
     const controller = new AbortController();
     setError("");
     request(path,null,controller.signal).then(value=>{
-      if (!controller.signal.aborted) setData({token,value});
+      if (!controller.signal.aborted) setData({token,value,path});
     }).catch(e=>{if(!controller.signal.aborted) setError(e.message)});
     return ()=>controller.abort();
   },[token,request,path,version]);
-  return {data:data?.token===token?data.value:null,error,reload,request};
+  return {data:data?.token===token&&data?.path===path?data.value:null,error,reload,request};
 }

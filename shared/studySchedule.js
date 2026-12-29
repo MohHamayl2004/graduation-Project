@@ -1,3 +1,4 @@
+import {boardActivities,boardRange,partsFor} from "./boards.js";
 import { normalizeStudyPlan, timeMinutes } from "./studyPlanRules.js";
 import { studyLessons } from "./studyPlanCatalog.js";
 import { adaptActivities, masteryRules, masterySnapshot } from "./lessonMastery.js";
@@ -50,7 +51,7 @@ export function generateStudySchedule(input, assessment, now = new Date(), maste
   // Canonical catalog order preserves prerequisites even if the student clicked in reverse order.
   const lessons = studyLessons.filter((l) => preferences.lessonIds.includes(l.lessonId)).map((lesson) => {
     const mastery = masteryByLesson[lesson.lessonId];
-    const activities = adaptActivities(lessonActivities(lesson, profile), mastery);
+    const activities = boardActivities(lesson.lessonId,adaptActivities(lessonActivities(lesson, profile), mastery));
     return { ...lesson, activities, minutes: activities.reduce((n, a) => n + a.minutes, 0),
       ...(mastery?.answered ? { mastery: { level: mastery.level, answered: mastery.answered, correct: mastery.correct, weakSkills: mastery.weakSkills } } : {}) };
   });
@@ -100,7 +101,8 @@ export function schedulePrepared(preferences, lessons, assessment, now = new Dat
         const minutes = activity.numbers ? room - room%4 : room;
         if(!minutes)break;
         const chunk=activity.numbers?.slice(activityOffset/4,(activityOffset+minutes)/4);
-        activities.push({ ...activity, ...(chunk&&{numbers:chunk,title:"أسئلة وزارية · "+chunk.length+" أسئلة"}), minutes, offsetMinutes: activityOffset, totalMinutes: activity.minutes });
+        const board=activity.code&&partsFor(lesson.lessonId).find(p=>p.code===activity.code);
+        activities.push({ ...activity, ...(board&&boardRange(board,activityOffset,minutes)), ...(chunk&&{numbers:chunk,title:"أسئلة وزارية · "+chunk.length+" أسئلة"}), minutes, offsetMinutes: activityOffset, totalMinutes: activity.minutes });
         used += minutes; activityOffset += minutes;
         if (activityOffset === activity.minutes) { activityOffset = 0; activityIndex++; }
       }

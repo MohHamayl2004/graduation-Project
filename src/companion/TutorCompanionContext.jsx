@@ -107,8 +107,14 @@ export function TutorCompanionProvider({ children }) {
     closeBoard();
     assessmentAnswer.current = null;
   }, [location.key, location.pathname, location.search, character.interrupt]);
-  const reading = /^\/(study-plan|progress|lesson|lectures|library)(\/|$)/.test(location.pathname);
+  const reading = /^\/(study-plan|progress|lesson|lectures|library|quizzes|math-unit)(\/|$)/.test(location.pathname);
   const [expandedPage, setExpandedPage] = useState(null);
+  const [narrow,setNarrow]=useState(()=>window.innerWidth<1100);
+  useEffect(()=>{
+    const resize=()=>setNarrow(window.innerWidth<1100);
+    window.addEventListener("resize",resize);
+    return ()=>window.removeEventListener("resize",resize);
+  },[]);
   const [greeted,setGreeted]=useState(false);
   useEffect(()=>{
     if(location.pathname!=="/dashboard"||greeted||!auth.user)return;
@@ -121,7 +127,7 @@ export function TutorCompanionProvider({ children }) {
     },300);
     return ()=>{clearInterval(timer);clearTimeout(delay)};
   },[location.pathname,greeted,character.viewport,auth.user?._id]);
-  const folded = (reading || (location.pathname==="/dashboard"&&greeted)) && expandedPage !== location.key;
+  const folded = (reading || (location.pathname==="/dashboard"&&(greeted||narrow))) && expandedPage !== location.key;
   const value = {
     boardOpen,
     assessmentAnswer,

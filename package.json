@@ -21,6 +21,7 @@
     "load:qwen": "node scripts/load/ollama-local.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/alexandria": "^6.0.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/playpen-sans-arabic": "^6.0.0",
     "@fontsource/tajawal": "^5.3.0",

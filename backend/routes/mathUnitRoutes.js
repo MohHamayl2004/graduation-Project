@@ -90,18 +90,25 @@ export function createMathUnitRouter({
       const { activityId, answer } = req.body || {},
         result = gradeUnitAnswer(req.params.code, activityId, answer);
       if (!result) throw invalid();
+      const {planId,session}=req.body;
+      if(planId!==undefined){
+        const {FocusPlan,scope:planScope}=await import("../services/focusedStudy.js");
+        const plan=typeof planId==="string"&&/^[a-f0-9]{24}$/.test(planId)&&await FocusPlan.findOne({...planScope(req.user),_id:planId}).lean();
+        const s=Number.isInteger(session)&&plan?.sessions?.[session];
+        if(!s||s.lessonId!=="math-u"+req.params.code.replace("-","-l"))throw invalid();
+      }
       const update = {
         $push: {
           attempts: {
             $each: [
               {
-                activityId,
+                activityId,planId,session,
                 answer: answer.trim(),
                 correct: result.correct,
                 at: new Date(),
               },
             ],
-            $slice: -100,
+
           },
         },
         ...(result.correct
@@ -163,7 +170,7 @@ export function createMathUnitRouter({
                   correct: r.correct,
                   at: new Date(),
                 })),
-                $slice: -100,
+
               },
             },
           },

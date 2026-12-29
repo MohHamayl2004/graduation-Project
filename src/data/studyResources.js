@@ -11,7 +11,6 @@ export const studyResources = {
   "math-u1-l1": {
     explanation: [
       { kind: "lesson", title: "شرح السبورة: متوسط التغير، الجزء الأول", to: "/interactive/board/1-1-p1", note: "شرح بالصوت على السبورة، مع أسئلة تجاوب عليها خلال الحصة" },
-      { kind: "video", title: "فيديو: متوسط التغير — رحلة سامي على المنحنى", to: "/interactive/1-1-stickman", poster: "lectures/1-1-stickman/poster.jpg", note: "٤ دقائق، يتوقف لأسئلة بعد كل فكرة" },
       { kind: "lesson", title: "الدرس التفاعلي: متوسط التغير", to: "/lesson/1-1" }
     ],
     example: [{ kind: "lesson", title: "درس الشرائح: مثال ١ خطوة بخطوة", to: "/lesson-slides" }, { kind: "lesson", title: "الكتاب التفاعلي: أمثلة الدرس", to: "/lesson/1-1" }],

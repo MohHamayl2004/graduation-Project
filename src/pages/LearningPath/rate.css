@@ -35,3 +35,7 @@
 .rate-study .tutor-composer-shell{flex-wrap:wrap}
 .rate-study .tutor-rich-input{min-width:0;width:100%;min-height:90px}
 .rate-study .math-menu-panel{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));max-height:35vh;overflow:auto}
+
+.question-grid{display:flex;flex-wrap:wrap;gap:6px;max-height:14rem;overflow:auto}
+.question-grid button{min-width:44px;min-height:44px;border:1px solid #97c7b6;border-radius:10px}
+.question-grid [aria-current]{background:#065845;color:white}

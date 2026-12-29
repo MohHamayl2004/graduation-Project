@@ -48,9 +48,10 @@ test("the tutor recommends the actual next action and respects configured starts
   assert.match(diagnostic, /3 من 6/);
   assert.doesNotMatch(diagnostic, /اجتزت/);
   const playing = answer({ record: { nodes: { [first]: { play: { watched: 0.3, resume: 54 } } } } });
-  assert.match(playing, /الثانية 54/);
+  assert.match(playing, /شرح السبورة/);
+  assert.doesNotMatch(playing,/الثانية 54/);
   const retry = answer({
-    record: { nodes: { [first]: { play: { watched: 0.97 }, practice: true, score: 40 } } },
+    record: { nodes: { [first]: { boards: {"1-1-p1":{cursor:73}}, practice: true, score: 40 } } },
   });
   assert.match(retry, /أعد الاختبار/);
   assert.match(retry, /40٪/);

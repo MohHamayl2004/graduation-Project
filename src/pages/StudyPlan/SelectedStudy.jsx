@@ -1,4 +1,6 @@
+import {DayHeader,Session} from "./DayView";
 import {useEffect,useRef,useState} from "react";
+import {Score,Evaluation} from "./Performance";
 import {steps,resolveStep,overview} from "../../../shared/planSteps";
 import {preference,follow,chosen} from "./PlanStrip";
 import {useLocation,Link} from "react-router-dom";
@@ -114,8 +116,9 @@ function ExamCount({value,set}){
  </select></label>;
 }
 
-export function SelectedPlans({data,linkDay,refresh,store,remove,request,reload}){
+export function SelectedPlans({data,onFollow,linkDay,editBoard,refresh,store,remove,request,reload}){
   const {search}=useLocation();
+  const [days,setDays]=useState({});
   const [active,setActive]=useState("");
   const target=resolveStep(data.plans.flatMap(p=>steps(p,data)),new URLSearchParams(search));
   useEffect(()=>{
@@ -123,32 +126,43 @@ export function SelectedPlans({data,linkDay,refresh,store,remove,request,reload}
   },[search,data]);
   return data.plans.map((plan,i)=>{
     const weekly=plan.form.type==="weekly";
-    const dates=[...new Set(plan.sessions.map(s=>s.date))];
+    const dates=[...new Set([...(weekly?Array.from({length:7},(_,i)=>addDays(plan.form.periodStart,i)):[]),...plan.sessions.map(s=>s.date)])].sort();
     const rows=steps(plan,data);
     const selected=((data.plans.some(x=>x._id===active)&&active)||chosen(store,data.plans)?._id)===plan._id;
     const current=target&&rows.find(r=>r.query===target.query);
+    const day=days[plan._id]||current?.s.date||(dates.includes(localDate())?localDate():plan.sessions[0]?.date);
+    const work=rows.filter(x=>!x.rest);
+
     return <details className="pick-saved" key={plan._id} open={target?!!current:i===0}>
       <summary>خطة {weekly?"أسبوعية":plan.form.parentWeeklyId?"يومية مرتبطة":"يومية"} · {plan.form.periodStart} · {overview(rows).percent}٪ مكتمل</summary>
+      <DayHeader date={day} rows={work.filter(r=>r.s.date===day)} data={data}/>
+      <Evaluation {...{plan,data,rows,onFollow}}/>
       {store&&<><button className="map-link" disabled={selected} onClick={()=>{follow(store,plan._id);setActive(plan._id)}}>{selected?"✓ خطتي المتابعة":"متابعة هذه الخطة"}</button>
+      <button className="map-link" onClick={()=>editBoard(plan)}>تعديل وإعادة التوليد</button>
       <button className="map-link" onClick={()=>remove(plan)}>حذف الخطة</button></>}
+      {rows.some(r=>r.a?.legacy)&&<div>
+        <p>احتفظنا بأوقات الخطة القديمة. {rows.filter(r=>r.a?.legacy).map(r=>r.s.lessonTitle+" · "+r.a.title+" · "+r.a.minutes+" د").join("، ")}</p>
+        {editBoard?<button className="map-link" onClick={()=>editBoard(plan)}>تعديل الأنشطة ومعاينة المواعيد الجديدة</button>:<Link to="/study-plan">تعديل الخطة</Link>}
+      </div>}
       {request&&<ExamUpgrade {...{plan,data,request,reload}}/>}
       {plan.form.examDate&&<p>الامتحان · {plan.form.examDate}</p>}
       {refresh && data.personalizedAt && plan.personalizedAt!==data.personalizedAt && <button className="map-link" onClick={()=>refresh(plan)}>تحديث توزيع الأنشطة حسب تفضيلاتي</button>}
-      {dates.map(date=><section key={date}>
-        <h3>{dayName(date)}</h3>
-        {plan.sessions.filter(s=>s.date===date).map((s,j)=>{
-          const state=data.states[s.lessonId],review=s.review||complete(state);
-          const group=rows.filter(r=>r.s===s&&!r.rest);
-          const start=group.find(r=>!r.done&&!r.lock)||group.find(r=>!r.done)||group[0];
-          return <article key={j} id={current?.s===s?current.query:undefined}>
-            <small>{s.subjectTitle} · {s.unitTitle} · {s.review?"مراجعة":"دراسة"} · {s.review?(group.every(r=>r.done)?"مراجعة مكتملة":"مراجعة مطلوبة"):status(state)}</small>
-            <h4>{s.lessonTitle} · {s.minutes} دقيقة {s.start&&<bdi>{s.start} – {s.end}</bdi>}</h4>
-            <details open={current?.s===s}><summary>الأنشطة المطلوبة</summary>{group.map(({a,done,lock,url})=><p key={a.id}>{lock?<span>🔒 {a.title} · {lock}</span>:<Link className="map-link" to={url}>{done?"✓ ":""}{a.title} · {a.minutes} د</Link>} {a.guidance}</p>)}</details>
-            {start.lock?start.lock:<Link className="map-primary" to={start.url}>{review||state==="revision"?"راجع":state==="in_progress"?"تابع":"ابدأ"}</Link>}
-            {plan.breaks.filter(b=>b.date===date&&b.start===s.end).map(b=><p key={b.start}>استراحة · {b.minutes} دقائق</p>)}
-          </article>
-        })}
-        {weekly&&linkDay&&<button className="map-link" onClick={()=>linkDay(plan,date)}>تجهيز يومية لهذا اليوم</button>}
+      {weekly&&<div className="pick-days">{dates.map(d=>{
+        const list=work.filter(r=>r.s.date===d);
+        return <button key={d} aria-pressed={day===d} onClick={()=>setDays({...days,[plan._id]:d})}>{dayName(d)} · {d===localDate()?"اليوم · ":""}{!list.length?"راحة":list.every(x=>x.done)?"✓ مكتمل":d<localDate()?"متأخر":"مجدول"}</button>
+      })}</div>}
+      {dates.filter(d=>d===day).map(date=><section key={date}>
+        {!work.some(r=>r.s.date===date)&&<p>يوم راحة · لا توجد جلسات مجدولة</p>}
+        <div className="day-line">{plan.sessions.filter(s=>s.date===date).sort((a,b)=>(a.start||"").localeCompare(b.start||"")).map((s,j)=>
+          <Session key={date+j} s={s} number={j+1} group={work.filter(r=>r.s===s)} current={current?.s.date===day?current:null}
+            next={work.find(r=>r.s.date===day&&!r.done&&!r.lock)} plan={plan} data={data}>
+            {plan.performance?.[s.lessonId]&&plan.sessions.filter(t=>t.lessonId===s.lessonId).at(-1)===s&&<details open><summary>تقييم الدرس</summary><Score score={plan.performance[s.lessonId]}/></details>}
+          </Session>)}</div>
+        {plan.daily?.[date]&&<details open><summary>تقييم اليوم</summary>
+          {[...new Set(plan.sessions.filter(s=>s.date===date).map(s=>s.lessonId))].map(id=><div key={id}><h4>{data.marks.find(m=>m.id===id)?.label}</h4><Score score={plan.daily[date][id]}/></div>)}
+        </details>}
+        {work.some(x=>x.s.date===date)&&<p>إنجاز اليوم {overview(rows.filter(x=>x.s.date===date)).percent}٪ · {work.some(x=>x.s.date===date&&!x.done)?"راجع الأنشطة المتبقية قبل متابعة الغد":"انتهت أنشطة هذا اليوم"}</p>}
+        {weekly&&linkDay&&work.some(x=>x.s.date===date)&&<button className="map-link" onClick={()=>linkDay(plan,date)}>تجهيز يومية لهذا اليوم</button>}
       </section>)}
     </details>
   });
@@ -173,6 +187,20 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
   const [generated,setGenerated]=useState(false);
   useEffect(()=>{try{localStorage.setItem(store,JSON.stringify(form))}catch{}},[store,form]);
   useEffect(()=>{if(assessment?.completedAt)reload()},[assessment?.completedAt,reload]);
+  function followPlan(plan){
+    const f=plan.form,today=localDate();
+    const shift=d=>addDays(today,Math.round((Date.parse(d)-Date.parse(f.periodStart))/86400000));
+    change({...empty(),origin:plan._id,lessonIds:plan.suggestion.lessonIds,type:f.type,
+      studyDays:f.studyDays.map(shift),budgets:Object.fromEntries(Object.entries(f.budgets||{}).map(([d,v])=>[shift(d),v])),
+      slots:f.availability?.length?f.availability:empty().slots,examCount:5,parentWeeklyId:null});
+    expand(true);section.current.scrollIntoView();
+  }
+  const opened=useRef("");
+  useEffect(()=>{
+    const id=new URLSearchParams(location.search).get("follow");
+    const p=data?.plans.find(x=>x._id===id);
+    if(p?.suggestion?.lessonIds.length&&opened.current!==id){opened.current=id;followPlan(p)}
+  },[data]);
   if(!catalog.length)return children(null,legacy,[]);
   function change(patch){
     submitKey.current=eventId();setGenerated(false);setMessage("");setForm(old=>({...old,...patch}));
@@ -184,9 +212,10 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
     setSubject(current);
   }
   const selected=catalog.flatMap(s=>s.lessons).filter(l=>form.lessonIds.includes(l.id));
-  const input={...form,availability:form.slots.map(s=>({...s,date:form.periodStart}))};
+  const suggestion=data?.plans.find(p=>p._id===form.origin)?.suggestion;
+  const input={...form,enrich:suggestion?.enrich,availability:form.slots.map(s=>({...s,date:form.periodStart}))};
   const estimate=selectionEstimate(form.lessonIds,user.stream,data?.states,assessment);
-  const groups=Object.fromEntries(selected.filter(l=>data?.bank?.[l.id]?.length).map(l=>[l.id,examGroup(data.bank[l.id],data.reports[l.id].history,form.examCount)]));
+  const groups=Object.fromEntries(selected.filter(l=>data?.bank?.[l.id]?.length).map(l=>[l.id,suggestion?.pools[l.id]?.slice(0,form.examCount??3)??examGroup(data.bank[l.id],data.reports[l.id].history,form.examCount)]));
   let review,reason="";
   try{review=buildFocus(input,user.stream,data?.states,assessment,groups);reason=review.reason}
   catch(e){reason=e.message}
@@ -194,6 +223,7 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
     if(busy)return;
     setBusy(true);setMessage("");
     try{
+      if(!plan&&form.origin&&!confirm("اعتماد خطة المتابعة كخطة مستقلة مع الاحتفاظ بالأصل؟"))return;
       const result=await request(plan?"/plans/"+plan._id+"/preferences":"/plans",plan?{}:{form:input,eventId:submitKey.current});
       if(!plan)follow(preference(user),chosen(preference(user),data.plans)?._id||result.plan._id);
       reload();setMessage(plan?"تحدّث توزيع الأنشطة فقط.":"حُفظت الخطة.");
@@ -205,6 +235,9 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
     {children(subject,open,selected)}
     <section ref={section} className="pick-wrap">
       <div className="pick-card">
+        {form.origin&&<div className="learning-score">خطة متابعة · نبدأ بالدروس الأقل دقة ونقدّم الأسئلة التي أخطأت فيها ثم الأسئلة الجديدة.
+          {!!suggestion?.exhausted.length&&<p>نفدت الأسئلة الجديدة في بعض الدروس. ستعيد التدريب على أسئلة سابقة.</p>}
+          <button className="map-link" onClick={()=>change({...empty(),origin:null})}>خطة مستقلة</button></div>}
         <h2>اختيارات خطتك · {selected.length} درس</h2>
         {catalog.map(s=><button key={s.id} disabled={!!form.parentWeeklyId} className="map-link" onClick={()=>setSubject(s)}>{s.title} · {s.lessons.filter(l=>form.lessonIds.includes(l.id)).length} · تعديل</button>)}
         {form.parentWeeklyId&&<button className="map-link" onClick={()=>change({...empty(),parentWeeklyId:null})}>خطة مستقلة</button>}
@@ -219,6 +252,8 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
           {!review&&estimate.lessons.some(l=>l.review)&&<p>أنهيت هذا الدرس سابقًا؛ جرّب أسئلة إضافية لتثبيت الفكرة.</p>}
           {review&&<><p>المتاح · {review.available===null?"ميزانية مفتوحة":review.available+" دقيقة"}</p>
           <p>المطلوب · {review.minutes} دقيقة دراسة{review.breaks.length?" و"+review.breaks.reduce((sum,b)=>sum+b.minutes,0)+" دقائق راحة":""}</p>
+          <details><summary>معاينة المواعيد والأنشطة قبل حفظ نسخة جديدة</summary>
+          {review.sessions.map((s,i)=><p key={i}>{s.date} {s.start} {s.end} · {s.lessonTitle} · {s.activities.map(a=>a.title+" ("+a.minutes+" د)").join("، ")}</p>)}</details>
           {review.tips.filter(t=>!t.startsWith("خطتك قابلة")).map(t=><p key={t}>{t}</p>)}</>}
         </details>
         {error&&<button className="map-link" onClick={reload}>{error} · إعادة المحاولة</button>}
@@ -228,12 +263,16 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
       </aside>
       <div className="pick-results" ref={saved}>
         <p role="status">{message}</p>
-        {data&&<SelectedPlans request={request} reload={reload} data={data} store={preference(user)} remove={async plan=>{
+        {data&&<SelectedPlans onFollow={followPlan} editBoard={plan=>{
+          const f=plan.form;
+          change({...empty(),origin:null,...f,budgets:f.budgets||{},slots:f.availability?.length?f.availability:empty().slots});
+          section.current.scrollIntoView();
+        }} request={request} reload={reload} data={data} store={preference(user)} remove={async plan=>{
           if(busy||!confirm("حذف هذه الخطة؟ سيبقى تقدّم الدروس محفوظًا."))return;
           setBusy(true);
           try{await request("/plans/"+plan._id+"/remove",{});reload();change({})}catch(e){setMessage(e.message)}finally{setBusy(false)}
         }} refresh={send} linkDay={(plan,date)=>{
-          change({...empty(),periodStart:date,goal:plan.form.goal,examDate:plan.form.examDate||"",parentWeeklyId:plan._id,lessonIds:plan.sessions.filter(s=>s.date===date).map(s=>s.lessonId)});
+          change({...empty(),origin:null,periodStart:date,goal:plan.form.goal,examDate:plan.form.examDate||"",parentWeeklyId:plan._id,lessonIds:plan.sessions.filter(s=>s.date===date).map(s=>s.lessonId)});
           section.current.scrollIntoView();
         }}/>}
       </div>

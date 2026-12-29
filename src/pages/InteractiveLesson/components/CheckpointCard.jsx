@@ -3,9 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import MathText from "../../AITutor/components/MathText";
 import { feedbackFor, isCorrect } from "../lessonState";
 import teacherFace from "../../../assets/teacher-video/poster.webp";
-import "@fontsource/ibm-plex-sans-arabic/500.css";
-import "@fontsource/ibm-plex-sans-arabic/600.css";
-import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./checkpointCard.css";
 
 // The question the video stops at, asked by the teacher beside the video: a

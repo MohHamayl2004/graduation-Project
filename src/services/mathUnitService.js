@@ -16,10 +16,11 @@ export const saveUnitStep = (token, code, page) =>
     method: "PUT",
     body: JSON.stringify({ page }),
   });
+import {bookSession} from "./lessonBookService.js";
 export const submitUnitAnswer = (token, code, activityId, answer) =>
   request(token, `/lessons/${encodeURIComponent(code)}/attempts`, {
     method: "POST",
-    body: JSON.stringify({ activityId, answer,eventId:eventId() }),
+    body: JSON.stringify({ activityId, answer,eventId:eventId(),...bookSession() }),
   });
 export const getUnitAssessment = (token, signal) =>
   request(token, "/assessment", { signal });

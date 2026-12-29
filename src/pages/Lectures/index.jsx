@@ -19,7 +19,7 @@ function Counts({ subject }) {
   if (books.length && !subject.videos.length && !subject.lessons.length) {
     return <div className="library-counts"><span><BookOpenCheck size={15} />{number(books.length)} كتاب تفاعلي</span><span><FlaskConical size={15} />{number(books.reduce((n, b) => n + b.experiments, 0))} تجربة</span></div>;
   }
-  return <div className="library-counts">{subject.boards && <span><Presentation size={15} />{number(subject.boards.length)} شرح سبورة</span>}<span><Video size={15} />{number(subject.videos.length)} فيديو</span><span><BookOpen size={15} />{number(subject.lessons.length)} درس تفاعلي</span></div>;
+  return <div className="library-counts">{subject.boards && <span><Presentation size={15} />{number(subject.boards.length)} شرح سبورة</span>}<span><BookOpen size={15} />{number(subject.lessons.length)} درس تفاعلي</span></div>;
 }
 function SubjectCard({ subject, featured = false }) {
   const { thumbnail: image, Icon } = lookOf(subject);
@@ -45,12 +45,12 @@ export default function Lectures() {
     <div className="mx-auto flex h-full max-w-[1600px]">
       <Sidebar activeItem="lectures" />
       <div className="library-main">
-        <Navbar searchPlaceholder="ابحث عن مادة أو فيديو..." searchValue={query} onSearchChange={setQuery} />
+        <Navbar searchPlaceholder="ابحث عن مادة أو درس..." searchValue={query} onSearchChange={setQuery} />
         <main className="library-content">
           {subjectId && <Link className="library-back" to="/library" onClick={() => setQuery("")}><ArrowRight size={17} />العودة إلى مكتبة المواد</Link>}
           <header className="library-heading"><span className="library-heading-icon"><Video size={26} /></span><div>
-            <h1>{subjectId ? subject?.name || "المادة غير متاحة" : "مكتبة الفيديو التعليمية"}</h1>
-            <p>{subjectId ? "تصفّح محتوى المادة المتاح، وابدأ من الدرس المناسب لك." : "اكتشف مجموعة واسعة من الفيديوهات التعليمية لجميع المواد."}</p>
+            <h1>{subjectId ? subject?.name || "المادة غير متاحة" : "مكتبة الدروس"}</h1>
+            <p>{subjectId ? "تصفّح محتوى المادة المتاح، وابدأ من الدرس المناسب لك." : "اكتشف مجموعة واسعة من الدروس التفاعلية لجميع المواد."}</p>
           </div></header>
           {!subjectId ? <>
             {featured && <SubjectCard subject={featured} featured />}
@@ -73,13 +73,6 @@ export default function Lectures() {
               </Link>)}</div>
             </>}
             {subject.books?.length && !subject.videos.length && !subject.lessons.length ? null : <>
-            {subject.videos.length ? <>
-              <div className="library-section-heading"><h2>فيديوهات تفاعلية</h2><span role="status">{number(subject.videos.length)} فيديو</span></div>
-              <div className="library-grid">{subject.videos.map(item => <Link key={item.id || item.code} to={item.to} className="library-subject">
-                <div className="library-thumbnail"><img src={item.poster ? `${import.meta.env.BASE_URL}${item.poster}` : thumbnail} alt="" loading="lazy" width="960" height="540" /><span className="library-play" aria-hidden="true"><Play size={23} fill="currentColor" /></span></div>
-                <div className="library-card-body"><span className="library-eyebrow">فيديو بأسئلة تفاعلية</span><h2>{item.title}<ChevronLeft size={20} className="library-card-arrow" aria-hidden="true" /></h2><p>{item.summary}</p></div>
-              </Link>)}</div>
-            </> : <section className="library-empty"><Video size={34} /><h2>لا توجد فيديوهات متاحة لهذه المادة حاليًا.</h2><p>يمكنك الاستفادة من الدروس التفاعلية المتاحة أدناه.</p></section>}
             <div className="library-section-heading"><h2>الدروس التفاعلية المتاحة</h2><span role="status">{number(lessons.length)} درس</span></div>
             <div className="library-grid">{lessons.map(item => <Link key={item.code} to={item.to} className="library-subject">
               <div className="library-thumbnail"><img src={thumbnail} alt="" loading="lazy" width="960" height="540" /><span className="library-play" aria-hidden="true"><BookOpen size={23} /></span></div>

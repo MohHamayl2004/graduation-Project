@@ -1,3 +1,4 @@
+import {boardActivities,partsFor} from "./boards.js";
 import { studyLessons, studySubjects } from "./studyPlanCatalog.js";
 import { subjectsFor } from "./learningMap.js";
 import { normalizeStudyPlan } from "./studyPlanRules.js";
@@ -40,6 +41,7 @@ export function selectionEstimate(ids, stream, states = {}, assessment = null) {
         ...a, minutes:minutes[i], title: titles[i], guidance: ["استرجع القوانين ثم قارنها بالملخص.","أجب عن أسئلة جديدة دون الرجوع للحل.","راجع محاولاتك السابقة وأعد حل ما أخطأت فيه."][i]
       }));
     }
+    if(!review)activities=boardActivities(row.lessonId,activities);
     return { ...row, review, activities, minutes: activities.reduce((n,a)=>n+a.minutes,0) };
   });
   return { lessons, result, minutes: lessons.reduce((n,l)=>n+l.minutes,0) };
@@ -62,6 +64,15 @@ export function buildFocus(input, stream, states = {}, assessment = null, groups
 function allocateFocus(input,stream,states,assessment,groups){
   const form = normalizeStudyPlan(input, selectionRows(stream));
   const {lessons,result} = selectionEstimate(form.lessonIds,stream,states,assessment);
+  if(input.origin){
+    lessons.sort((a,b)=>input.lessonIds.indexOf(a.lessonId)-input.lessonIds.indexOf(b.lessonId));
+    for(const l of lessons){
+      l.review=true;
+      const strong=input.enrich?.includes(l.lessonId);
+      l.activities=l.activities.filter(a=>["practice","quiz"].includes(a.id)||(!strong&&a.id==="summary"&&l.lessonId==="math-u1-l1"));
+      l.minutes=l.activities.reduce((n,a)=>n+a.minutes,0);
+    }
+  }
   for(const l of lessons){
     const numbers=groups[l.lessonId];
     if(!numbers?.length)continue;
@@ -81,7 +92,7 @@ function allocateFocus(input,stream,states,assessment,groups){
     form.budgets = Object.fromEntries(form.studyDays.map((d,i)=>[d,capacities[i]]));
     const days = form.studyDays.map((date,i)=>({date, budget: capacities[i], minutes:0}));
     // No artificial start times. Keep a lesson together for the linked daily plan.
-    for (const lesson of [...lessons].sort((a,b)=>b.minutes-a.minutes)) {
+    for (const lesson of input.origin?lessons:[...lessons].sort((a,b)=>b.minutes-a.minutes)) {
       const available = days.filter(d => d.minutes + lesson.minutes <= (d.budget ?? 1440));
       const day = available.sort((a,b)=>a.minutes-b.minutes)[0];
       if (!day) break;
@@ -98,6 +109,8 @@ function allocateFocus(input,stream,states,assessment,groups){
   const used = schedule.sessions.reduce((n,s)=>n+s.minutes,0);
   const missing = schedule.requiredStudyMinutes - used;
   const tips = [];
+  const absent=lessons.filter(l=>!l.review&&!partsFor(l.lessonId).length);
+  if(absent.length)tips.push("شرح السبورة غير متاح حاليًا في "+absent.map(l=>l.lessonTitle).join("، ")+"، لذا وزّعنا باقي الأنشطة.");
   const minutes = schedule.requiredStudyMinutes;
   const available = schedule.availableMinutes;
   const days = form.studyDays.length;

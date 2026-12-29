@@ -1,3 +1,4 @@
+import {usePlace} from "../LearningPath/cursor";
 import FinishLesson from "./FinishLesson";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -13,6 +14,7 @@ import LivingBook from './LivingBook';
 import './book.css';
 
 function BookReader({ book }) {
+  usePlace(true);
   const { auth } = useAuth();
   const navigate = useNavigate();
   const [page, setPage] = useState(1), [zoom, setZoom] = useState(1);
