@@ -1,3 +1,4 @@
+import {usePrefs} from "../settings/provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, SkipForward, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -107,6 +108,8 @@ function FocusClock({ token, open, subjects }) {
   const mounted = useRef(false);
   const channel = useRef(null);
   const audio = useRef(null);
+  const {p,focus}=usePrefs(),muted=useRef();
+  muted.current=p.mute||(focus&&p.silent);
   const { timer, offset } = snapshot || {};
 
   function unlockAudio() {
@@ -137,7 +140,7 @@ function FocusClock({ token, open, subjects }) {
         setError("");
         if (command || advanced) channel.current?.postMessage("sync");
         const context = audio.current;
-        if (advanced && next.settings.sound && context?.state === "running") {
+        if (!muted.current && advanced && next.settings.sound && context?.state === "running") {
           const tone = context.createOscillator(),
             gain = context.createGain();
           tone.frequency.value = 660;

@@ -1,3 +1,4 @@
+import {usePrefs} from "../settings/provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Presentation, RotateCcw, SkipForward, Square, X, PenLine, MessageSquarePlus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -18,6 +19,7 @@ function boardText(message) {
 }
 
 function References({message}) {
+  if(!usePrefs().p.sources)return null;
   return message.sources?.map((source,i) => <small key={i} dir="rtl" className="block px-4 py-1 text-center">
     {source.lessonTitle} · {sourceLabel(source)}
   </small>);

@@ -48,7 +48,7 @@ export default function AppRoutes() {
       <Route path="/admin" element={<ProtectedRoute adminOnly><Suspense fallback={loadingPage}><Admin /></Suspense></ProtectedRoute>} />
       <Route path="/admin/coupons" element={<ProtectedRoute adminOnly><Suspense fallback={loadingPage}><Coupons /></Suspense></ProtectedRoute>} />
       <Route path="/analysis" element={privatePage(<Analysis />)} />
-      <Route path="/settings" element={privatePage(<Settings/>)} />
+      <Route path="/settings" element={<ProtectedRoute allowExpired><StudyTools><Settings/></StudyTools></ProtectedRoute>} />
       <Route path="/dashboard" element={privatePage(<Dashboard />)} />
       <Route path="/resume" element={privatePage(<Resume />)} />
       <Route path="/lectures" element={privatePage(<LearningPath />)} />

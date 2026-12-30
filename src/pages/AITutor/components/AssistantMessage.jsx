@@ -1,3 +1,4 @@
+import {usePrefs} from "../../../settings/provider";
 import { AlertTriangle, BookOpen, CheckCircle2, ListOrdered, Sparkles } from "lucide-react";
 import { sourceLabel } from "../chatState";
 import AnswerBody from "./AnswerBody";
@@ -9,6 +10,7 @@ import { canOfferExplanationActions, explanationActions } from "../teachingActio
 // appear first, then the explanation is written in.
 export default function AssistantMessage({ message, isLatest = false, actionsDisabled = false, onAction }) {
   const { content, status, sources, calculation, errorMessage } = message;
+  const showSources=usePrefs()?.p.sources!==false;
   const streaming = status === "streaming";
   const refused = status === "refused";
   const broken = status === "failed" || status === "interrupted";
@@ -20,7 +22,7 @@ export default function AssistantMessage({ message, isLatest = false, actionsDis
       </div>
 
       <div className={`w-full min-w-0 rounded-2xl border p-3 shadow-sm sm:p-6 ${refused ? "border-border bg-surface-alt" : "border-border bg-surface-raised"}`}>
-        {sources.length > 0 && (
+        {showSources&&sources.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
             <BookOpen size={16} className="text-ink-muted" aria-hidden="true" />
             <span className="font-semibold text-ink-muted">من كتابك:</span>
@@ -31,7 +33,7 @@ export default function AssistantMessage({ message, isLatest = false, actionsDis
             ))}
           </div>
         )}
-        {sources.length > 0 && <p className="mb-3 text-xs text-ink-muted">المراجع من نصوص مستخرجة وقد تحتاج إلى مراجعة.</p>}
+        {showSources&&sources.length > 0 && <p className="mb-3 text-xs text-ink-muted">المراجع من نصوص مستخرجة وقد تحتاج إلى مراجعة.</p>}
 
         {calculation?.answer && (
           <div className="mb-3 inline-flex items-center gap-2 rounded-lg border border-success/30 bg-success-tint px-3 py-1.5 text-sm font-semibold text-success">
@@ -77,7 +79,7 @@ export default function AssistantMessage({ message, isLatest = false, actionsDis
             {errorMessage || "ما اكتمل الجواب. حاول مرة ثانية."}
           </p>
         )}
-        {status === "complete" && content && sources.length === 0 && (
+        {status === "complete" && content && showSources && sources.length === 0 && (
           <p className="mt-3 text-sm text-ink-muted">لم يتوفر مرجع من الكتاب لهذا الجواب.</p>
         )}
         {canOfferExplanationActions(message, isLatest) && onAction && (

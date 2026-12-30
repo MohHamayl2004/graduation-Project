@@ -1,3 +1,4 @@
+import {usePrefs} from "../../settings/provider";
 import {Component,lazy,Suspense,useEffect,useMemo,useState,useRef} from "react";
 import {Navigate,useLocation,useParams} from "react-router-dom";
 import {boards,partsFor,unavailable} from "../../../shared/boards";
@@ -25,6 +26,7 @@ export default function BoardLesson({lesson,subject,save}){
 function Embedded({lesson,subject,save,search}){
   const parts=partsFor(lesson.id);
   const q=new URLSearchParams(search);
+  const {p}=usePrefs();
   const [selected,select]=useState(()=>parts.find(p=>p.code===q.get("board"))||parts.find((p,i)=>!lesson.board.parts[i].completed)||parts[0]);
   const [expanded,expand]=useState(false);
 
@@ -47,7 +49,7 @@ function Embedded({lesson,subject,save,search}){
   const scoped=q.has("from")&&q.get("board")===selected.code;
   const from=scoped&&Number.isInteger(+q.get("from"))&&+q.get("from")>=0&&+q.get("from")<state.total?+q.get("from"):0;
   const to=scoped&&Number.isInteger(+q.get("to"))&&+q.get("to")>from&&+q.get("to")<=state.total?+q.get("to"):state.total;
-  const start=state.cursor>=from&&state.cursor<to?state.cursor:from;
+  const start=p.continueBoard&&state.cursor>=from&&state.cursor<to?state.cursor:from;
   const change=n=>select(parts[n]);
   return <div className={"embedded-board"+(expanded?" expanded":"")}>
     <div className="board-menu">

@@ -1,3 +1,4 @@
+import {usePrefs} from "../../settings/provider";
 import {Places,usePlace} from "./cursor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -54,6 +55,7 @@ function Milestones({ data }) {
 }
 
 function Progression({ auth }) {
+  const {t,p}=usePrefs();
   const [params] = useSearchParams();
   const lessonId = params.get("lesson"),
     subjectId = params.get("subject");
@@ -126,7 +128,7 @@ function Progression({ auth }) {
 
   const unavailable = (subjectId && !subject) || (lessonId && !lesson);
   return (
-    <main ref={top} className="lp-main" dir="rtl">
+    <main ref={top} className="lp-main" dir={p.locale==="ar"?"rtl":"ltr"}>
       <div className="lp-wrap">
         <nav className="lp-nav" aria-label="التنقل بين الدروس">
           {lesson && subject ? (
@@ -146,7 +148,7 @@ function Progression({ auth }) {
         </nav>
         {!data ? (
           <div className="lp-empty">
-            <h1>دروسي</h1>
+            <h1>{t("دروسي|Lessons")}</h1>
             <p role="status">{error || "نحمّل مسارك الدراسي…"}</p>
             {error && (
               <button className="lp-btn" onClick={() => retry((n) => n + 1)}>
@@ -157,7 +159,7 @@ function Progression({ auth }) {
           </div>
         ) : unavailable || !data.subjects.length ? (
           <div className="lp-empty">
-            <h1>{unavailable ? "هذا المسار غير متاح لفرعك" : "دروسي"}</h1>
+            <h1>{unavailable ? "هذا المسار غير متاح لفرعك" : t("دروسي|Lessons")}</h1>
             <p>
               {unavailable
                 ? "اختر من المواد المتاحة لك."
@@ -172,7 +174,7 @@ function Progression({ auth }) {
             {!lesson && (
               <header className="lp-title">
                 <div>
-                  <h1>{subject ? nameOf(subject) : "دروسي"}</h1>
+                  <h1>{subject ? nameOf(subject) : t("دروسي|Lessons")}</h1>
                   <p>
                     {subject
                       ? "اختر محطة لتبدأ، أو عُد إلى درس للمراجعة."

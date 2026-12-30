@@ -1,4 +1,5 @@
-import { Bell, CircleHelp, LogIn, MessageSquarePlus, History, Volume2, Square } from "lucide-react";
+import {Alerts} from "../../settings/provider";
+import { CircleHelp, LogIn, MessageSquarePlus, History, Volume2, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import AssistantMessage from "./components/AssistantMessage";
@@ -57,12 +58,10 @@ export default function MainChat({ chat, speech, onHistory, historyOpen, draft, 
             {['playing', 'loading'].includes(speech.playback) ? <Square size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
             {speech.playback === 'loading' ? 'إلغاء تجهيز الصوت' : speech.playback === 'playing' ? 'إيقاف الصوت' : speech.playback === 'blocked' ? 'تشغيل الصوت' : 'قراءة الإجابة'}
           </button>}
-          <button type="button" aria-label="الإشعارات" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-alt">
-            <Bell size={19} />
-          </button>
-          <button type="button" aria-label="المساعدة" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-alt">
+          {signedIn&&<Alerts gear/>}
+          <Link to="/settings?section=help" aria-label="المساعدة" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-alt">
             <CircleHelp size={19} />
-          </button>
+          </Link>
         </div>
       </header>
 

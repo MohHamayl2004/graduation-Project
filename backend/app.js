@@ -1,3 +1,5 @@
+import {protect} from "./middleware/authMiddleware.js";
+import settings from "./routes/settings.js";
 import voiceRoutes from "./voice/routes.js";
 import selectedStudyRoutes from "./routes/selectedStudyRoutes.js";
 import pathRoutes from "./routes/pathRoutes.js";
@@ -35,6 +37,7 @@ export function createApp() {
   const app = express();
   app.use((_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
   app.use(cors(corsOptions()));
+  app.use("/api/settings",protect,express.json({limit:"320kb"}),settings);
   app.use(express.json());
   app.get("/uploads/:filename", ...featureAccess, createMaterialDownload());
   app.get("/", (_req, res) => res.send("NIPRAS API is running"));

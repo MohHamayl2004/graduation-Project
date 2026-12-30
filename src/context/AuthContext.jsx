@@ -1,4 +1,5 @@
 import { createContext, useRef, useContext, useEffect, useState } from "react";
+import {apiRequest} from "../services/api";
 import { getMe } from "../services/authService";
 import { loadSession } from "../../shared/sessionRecovery";
 
@@ -65,8 +66,9 @@ export function AuthProvider({ children }) {
       loading: false,
     });
   };
-  const signOut = () => {
+  const signOut = (revoked = false) => {
     if (current.current !== auth.token) return;
+    if(auth.token&&revoked!==true)apiRequest("/settings/logout",{method:"POST",headers:{Authorization:"Bearer "+auth.token},keepalive:true}).catch(()=>{});
     current.current = null;
     saveToken(null);
     setAuth(emptyAuth);

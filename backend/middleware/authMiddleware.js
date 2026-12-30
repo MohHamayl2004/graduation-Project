@@ -1,3 +1,4 @@
+import {deviceFor} from "../services/devices.js";
 import User from "../models/User.js";
 import { localSignup, localAddress } from "../config/localSignup.js";
 import { ApiError } from "../errors/ApiError.js";
@@ -15,6 +16,8 @@ export const protect = asyncHandler(async (req, _res, next) => {
   if (!user || (user.sessionVersion || 0) !== (decoded.version || 0) || user.status !== "ACTIVE") throw new ApiError(401, "AUTH_INVALID", "رمز الدخول مفقود أو غير صالح");
   if (decoded.role !== (user.role || "student")) throw new ApiError(401, "AUTH_INVALID", "صلاحيات الجلسة تغيّرت. سجّل الدخول من جديد");
   if (decoded.niprasId && decoded.niprasId !== user.niprasId) throw new ApiError(401, "AUTH_INVALID", "رمز الدخول مفقود أو غير صالح");
+  req.device=await deviceFor(token,decoded,req.get("user-agent"));
+  if (!req.device || req.device.revoked) throw new ApiError(401,"AUTH_INVALID","انتهت الجلسة");
   req.auth = { userId: decoded.sub, role: decoded.role };
   req.user = user;
   next();

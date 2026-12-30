@@ -1,3 +1,4 @@
+import {defaults} from "../../shared/preferences.js";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -45,7 +46,17 @@ async function journey(name, options, run) {
       localStorage.setItem("nipras-lesson-avatar", "off");
     });
   }
+  const prefs=structuredClone(defaults);
   await context.route("**/*", async (route) => {
+    const endpoint=new URL(route.request().url());
+    if(endpoint.origin===origin&&options.session){
+      if(endpoint.pathname==="/api/settings"){
+        if(route.request().method()==="PATCH")Object.assign(prefs,route.request().postDataJSON());
+        return route.fulfill({json:{prefs,enabled:false}});
+      }
+      if(endpoint.pathname==="/api/settings/logout")return route.fulfill({json:{ok:true}});
+      if(endpoint.pathname==="/api/settings/alerts")return route.fulfill({json:{items:[],unread:0}});
+    }
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname === "/config.js") return route.fulfill({ contentType: "text/javascript", body: "window.NIPRAS_CONFIG = {};" });
@@ -139,16 +150,20 @@ test("teacher controls apply quality, intensity and defaults in Arabic", async (
     await avatar.locator("canvas").waitFor({timeout:10000});
     await page.getByRole("button",{name:"فتح قائمة المعلم",exact:true}).click();
     const panel = page.locator("#nipras-companion-menu");
-    await panel.getByRole("button",{name:"الإعدادات",exact:true}).click();
-    await panel.getByLabel("ضبط الجودة تلقائيًا").uncheck();
-    await panel.getByLabel("جودة المعلم").selectOption("high");
+    await panel.getByRole("link",{name:"الإعدادات",exact:true}).click();
+    await page.locator("#ns-teacherAutoQuality button").click();
+    await page.locator("#ns-teacherQuality select").selectOption("high");
+    await page.locator("#ns-teacherIntensity input").press("Home");
+    await page.locator("#ns-teacherNaturalIdle button").click();
+    await page.getByText("تم الحفظ ✓").waitFor();
+    await page.goto(origin+"/ai-tutor");
     await page.locator('.nipras-companion [data-quality="high"][data-status="ready"]').waitFor({timeout:12000});
-    await panel.getByLabel("شدة الإيماءات").press("Home");
-    await panel.getByLabel("الحركة الطبيعية أثناء الانتظار").uncheck();
-    await panel.getByRole("button",{name:"إعادة الإعدادات الافتراضية"}).click();
-    assert.equal(await panel.getByLabel("جودة المعلم").inputValue(),"balanced");
-    assert.equal(await panel.getByLabel("شدة الإيماءات").inputValue(),"0.8");
-    assert.ok(await panel.getByLabel("الحركة الطبيعية أثناء الانتظار").isChecked());
+    await page.goto(origin+"/settings?section=tutor");
+    page.once("dialog",d=>d.accept());
+    await page.getByRole("button",{name:"ضبط القسم",exact:true}).click();
+    assert.equal(await page.locator("#ns-teacherQuality select").inputValue(),"balanced");
+    assert.equal(await page.locator("#ns-teacherIntensity input").inputValue(),"0.8");
+    assert.equal(await page.locator("#ns-teacherNaturalIdle button").getAttribute("aria-checked"),"true");
     assert.equal(await page.getByText("معاينة الحركات").count(),0);
   });
 });
@@ -452,17 +467,21 @@ test("one click opens the account menu from the collapsed desktop sidebar", asyn
   await journey("account-menu", { session: "student", viewport: { width: 1440, height: 1000 } }, async (page) => {
     await page.goto(origin + "/dashboard");
     await page.locator('#app-sidebar[data-collapsed="true"]').waitFor({ timeout: 8000 });
-    const logout = page.locator("#app-sidebar nav").getByRole("button", { name: "تسجيل الخروج" });
-    assert.equal(await logout.count(), 0);
-    await page.locator("#app-sidebar").hover();
+    const sidebar = page.locator("#app-sidebar");
+    const settings = sidebar.getByRole("button", { name: "الإعدادات" });
+    await settings.waitFor();
+    await sidebar.hover();
+    assert.equal(await sidebar.getByText("تسجيل الخروج").count(), 0);
+    await page.getByRole("button", { name: "قائمة الحساب" }).click();
+    assert.equal(await page.getByRole("menuitem", { name: "تسجيل الخروج" }).count(), 0);
+    await page.keyboard.press("Escape");
+    await settings.click();
+    const logout = page.getByRole("button", { name: "تسجيل الخروج", exact: true });
     page.once("dialog", dialog => dialog.dismiss());
     await logout.click();
     assert.ok(await page.evaluate(() => sessionStorage.getItem("nipras.token")));
-    await page.mouse.move(600, 400);
-    await page.locator('#app-sidebar[data-collapsed="true"]').waitFor();
-    await page.getByRole("button", { name: "قائمة الحساب" }).click();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("menuitem", { name: "تسجيل الخروج" }).click({ timeout: 5000 });
+    await logout.click();
     await page.waitForURL((url) => ["/", "/login"].includes(url.pathname), { timeout: 5000 });
     assert.equal(await page.evaluate(() => sessionStorage.getItem("nipras.token")), null);
   });

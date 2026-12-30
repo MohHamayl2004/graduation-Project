@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Camera, CreditCard, LogOut, Settings, UserRound, Trash2 } from "lucide-react";
+import { Camera, CreditCard, Settings, UserRound, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { mascotConfig } from "../../config/mascotConfig";
@@ -7,7 +7,7 @@ import {updateAvatar} from '../../services/authService.js';
 import {prepareProfileAvatar} from '../../utils/profileAvatar.js';
 import "./nipras-mascot-menu.css";
 
-export default function NiprasMascotMenu({ enabled = true, onNavigate, onOpenChange, onLogout, art }) {
+export default function NiprasMascotMenu({ enabled = true, onNavigate, onOpenChange, art }) {
   const { auth, updateUser } = useAuth();
   const navigate = useNavigate();
   const menuId = useId();
@@ -138,9 +138,8 @@ export default function NiprasMascotMenu({ enabled = true, onNavigate, onOpenCha
     <div ref={menuRef} id={menuId} popover="auto" role="menu" aria-label="إجراءات الحساب" dir="rtl" className="nipras-account-menu" onKeyDown={onMenuKeyDown}>
       <button type="button" role="menuitem" tabIndex={-1} disabled={photoBusy} onClick={()=>{close();picker.current?.click();}}><Camera size={18}/><span>اختيار صورة شخصية</span></button>
       {auth.user?.avatarUrl&&<button type="button" role="menuitem" tabIndex={-1} disabled={photoBusy} onClick={()=>{close();savePhoto(null);}}><Trash2 size={18}/><span>إزالة الصورة الشخصية</span></button>}
-      <button type="button" role="menuitem" tabIndex={-1} disabled aria-disabled="true"><CreditCard size={18} aria-hidden="true" /><span>الاشتراكات</span><small>قريبًا</small></button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>goTo("/settings?section=billing")}><CreditCard size={18} aria-hidden="true" /><span>الاشتراكات</span></button>
       <button type="button" role="menuitem" tabIndex={-1} onClick={() => goTo("/settings")}><Settings size={18} aria-hidden="true" /><span>الإعدادات</span></button>
-      <button type="button" role="menuitem" tabIndex={-1} onClick={onLogout}><LogOut size={18} aria-hidden="true" /><span>تسجيل الخروج</span></button>
     </div>
   </div>;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link,useNavigate } from "react-router-dom";
 import {
   Eye,
   Mic,
@@ -19,7 +19,6 @@ import { mascotConfig } from "../config/mascotConfig.js";
 import { useCompanionVoice } from "./useCompanionVoice.js";
 import {
   clampPosition,
-  DEFAULT_SETTINGS,
   dragMoved,
   isPushToTalk,
   canStartDrag,
@@ -60,7 +59,6 @@ export default function FloatingTeacher({ companion }) {
     preferredPosition = useRef(initialPosition(positionKey)),
     position = useRef(preferredPosition.current);
   const [menu, setMenu] = useState(false),
-    [showSettings, setShowSettings] = useState(false),
     [menuPoint, setMenuPoint] = useState({ x: 8, y: 8 }),
     [failed, setFailed] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -474,126 +472,13 @@ export default function FloatingTeacher({ companion }) {
                 <option value="hidden">مخفي</option>
               </select>
             </label>
-            <button
-              onClick={() => setShowSettings((value) => !value)}
-              aria-expanded={showSettings}
+            <Link
+              to="/settings?section=tutor&field=teacherSize"
             >
               <Settings size={18} />
               الإعدادات
-            </button>
+            </Link>
           </div>
-          {showSettings && (
-            <div className="nipras-companion-settings">
-              <label>
-                حجم المعلم
-                <input
-                  aria-label="حجم المعلم"
-                  type="range"
-                  min="150"
-                  max="320"
-                  value={settings.size}
-                  onChange={(event) =>
-                    update({ size: Number(event.target.value) })
-                  }
-                />
-              </label>
-              {[
-                ["voice", "الصوت"],
-                ["microphone", "الميكروفون"],
-                ["gestures", "إيماءات المعلم التلقائية"],
-                ["naturalIdle", "الحركة الطبيعية أثناء الانتظار"],
-                ["autoQuality", "ضبط الجودة تلقائيًا"],
-                ["glow", "الإضاءة البيضاء"],
-                ["shadow", "الظل"],
-              ].map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    type="checkbox"
-                    checked={settings[key]}
-                    onChange={(event) =>
-                      update({
-                        [key]: event.target.checked,
-                        ...(key === "microphone" && !event.target.checked
-                          ? { wakeWord: false }
-                          : {}),
-                      })
-                    }
-                  />
-                </label>
-              ))}
-              <label>
-                جودة المعلم
-                <select value={settings.quality} onChange={event => update({ quality: event.target.value })}>
-                  <option value="low">منخفضة</option>
-                  <option value="balanced">متوازنة</option>
-                  <option value="high">عالية</option>
-                </select>
-              </label>
-              <label>
-                شدة الإيماءات
-                <input type="range" min="0" max="1" step="0.05" value={settings.intensity}
-                  onChange={event => update({ intensity: Number(event.target.value) })} />
-              </label>
-              <label>
-                الحركة
-                <select
-                  value={settings.motion}
-                  onChange={(event) =>
-                    update({ motion: Number(event.target.value) })
-                  }
-                >
-                  <option value="1">طبيعية</option>
-                  <option value="0">هادئة</option>
-                </select>
-              </label>
-              <label>
-                الاستماع لعبارة «يا نبراس» (لهذه الجلسة)
-                <input
-                  type="checkbox"
-                  checked={settings.wakeWord === true}
-                  disabled={!settings.microphone}
-                  onChange={(event) =>
-                    update({ wakeWord: event.target.checked })
-                  }
-                />
-              </label>
-              <p>
-                اختياري عبر التعرف الصوتي في المتصفح. يمكنك إيقافه فوراً من
-                المؤشر الظاهر أعلى الصفحة.
-              </p>
-              <label>
-                التعرف الصوتي
-                <select
-                  value={settings.recognition}
-                  onChange={(event) =>
-                    update({ recognition: event.target.value })
-                  }
-                >
-                  <option value="auto">الخادم (كشف العربية والإنجليزية)</option>
-                  <option value="browser">المتصفح (بديل)</option>
-                </select>
-              </label>
-              {import.meta.env.DEV && <a href={import.meta.env.BASE_URL + "character-playground.html"} target="_blank" rel="noopener noreferrer">معاينة الحركات</a>}
-              <button type="button" onClick={() => setSettings({ ...DEFAULT_SETTINGS })}>
-                <RotateCcw size={16} /> إعادة الإعدادات الافتراضية
-              </button>
-              <button
-                onClick={() =>
-                  place(
-                    {
-                      x: window.innerWidth - size.width - 24,
-                      y: window.innerHeight - size.height - 24,
-                    },
-                    true,
-                  )
-                }
-              >
-                <RotateCcw size={16} />
-                إعادة ضبط الموضع
-              </button>
-            </div>
-          )}
           {(voice.error || character.speechError) && (
             <p className="nipras-companion-error" role="alert">
               {voice.error || character.speechError}
@@ -633,12 +518,12 @@ export default function FloatingTeacher({ companion }) {
             >
               <Eye size={19} />
             </button>
-            <button
-              onClick={() => setShowSettings((value) => !value)}
+            <Link
+              to="/settings?section=tutor&field=teacherSize"
               aria-label="إعدادات المعلم"
             >
               <Settings size={19} />
-            </button>
+            </Link>
             <button onClick={hide} aria-label="إخفاء المعلم">
               <X size={19} />
             </button>

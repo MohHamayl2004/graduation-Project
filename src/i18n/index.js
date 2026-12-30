@@ -8,11 +8,12 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
+      en:{nav:{dashboard:"Home",uploadMaterial:"Upload",myMaterials:"Materials",aiTutor:"AI tutor",lectures:"Lessons",quizzes:"Tests",progress:"Progress",studyPlan:"Study plan",settings:"Settings"},common:{nav:{help:"Help",notifications:"Notifications",search:"Search"}}},
       ar: { common: commonAr, nav: navAr, auth: authAr }
     },
     lng: "ar",
     fallbackLng: "ar",
-    supportedLngs: ["ar"],
+    supportedLngs: ["ar","en"],
     ns: ["common", "nav", "auth"],
     defaultNS: "common",
     interpolation: { escapeValue: false }

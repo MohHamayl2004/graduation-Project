@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {useLocation,useNavigate} from "react-router-dom";
 import {Minus,Mic,Send,Settings,Square,Volume2,VolumeX,X,EyeOff,MessageCircle} from "lucide-react";
 import TeacherAvatar from "../character-engine/TeacherAvatar";
-import {apiRequest} from "../services/api";
+import {usePrefs} from "../settings/provider";
 import MathText from "../pages/Quizzes/MathText";
 import {Conversation} from "./conversation";
 import "../pages/Quizzes/quizzes.css";
@@ -18,7 +18,7 @@ function Avatar({session,phase,happy,paused}){
   if(failed)return <MessageCircle/>;
   return <TeacherAvatar state={state} framing="portrait" label="نبراس" paused={paused} sleepWhenPaused onError={()=>fail(true)}
     onFrame={(_,time,{face})=>{
-      const energy=session.sound.energy();
+      const energy=session.prefs?.mouth===false?0:session.sound.energy();
       face.setSpeech({playing:energy>0,energy,playbackTime:session.sound.out?.currentTime||time});
     }}/>;
 }
@@ -63,37 +63,34 @@ function useCommands(bridge,session,setHappy){
   },[bridge,session,setHappy]);
 }
 export default function Assistant({auth,slot,bridge,legacy,menuRequest}){
-  const [open,show]=useState(false),[settings,toggle]=useState(false),[draft,type]=useState(""),[happy,setHappy]=useState(false);
-  const [state,render]=useState(null),[prefs,setPrefs]=useState(defaults),[notice,warn]=useState("");
+  const [open,show]=useState(false),[draft,type]=useState(""),[happy,setHappy]=useState(false);
+  const [state,render]=useState(null);
+  const page=useLocation();
+  const {p,focus,patch}=usePrefs(),go=useNavigate();
+  const prefs={...defaults,...Object.fromEntries(Object.keys(defaults).map(k=>[k,p[k]])),mouth:p.mouth,formal:p.formal,pause:p.pause};
   const [session]=useState(()=>new Conversation(auth.token,bridge,render));
   const {phase,live,unfinished,connected,messages,error,notice:audioNote}=state||session.state;
-  const log=useRef(),saves=useRef(Promise.resolve()),changed=useRef(false);
+  const log=useRef();
   const en=prefs.language==="en",busy=!["idle","error"].includes(phase);
   useCommands(bridge,session,setHappy);
+  useEffect(()=>session.configure(prefs),[session,p]);
   useEffect(()=>{
-    const controller=new AbortController();
-    session.configure(defaults);
-    apiRequest("/voice",{headers:session.headers,signal:controller.signal}).then(({prefs})=>{
-      if(!changed.current&&!controller.signal.aborted){session.configure(prefs);setPrefs(prefs)}
-    }).catch(e=>{if(!controller.signal.aborted)warn("تعذّر تحميل تفضيلاتك")});
+    const clear=()=>{session.stop();session.last="";type("");session.update({messages:[]});show(false)};
+    const test=()=>{show(true);session.ask(session.prefs.language==="ar"?"قل فقط أهلا بك في نبراس":"Just say welcome to Nipras")};
+    window.addEventListener("ns-clear",clear);window.addEventListener("ns-test",test);
     const stop=()=>{if(document.hidden&&session.live)session.stop()};
     document.addEventListener("visibilitychange",stop);
-    return ()=>{controller.abort();session.stop();session.sound.dispose();document.removeEventListener("visibilitychange",stop)};
+    return ()=>{window.removeEventListener("ns-clear",clear);window.removeEventListener("ns-test",test);session.stop();session.sound.dispose();document.removeEventListener("visibilitychange",stop)};
   },[session]);
   useEffect(()=>{if(menuRequest)show(true)},[menuRequest]);
   useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[messages,open,slot]);
-  function change(update,persist=true){
-    changed.current=true;
-    const next={...prefs,...update};
-    setPrefs(next);session.configure(next);
-    if(persist)saves.current=saves.current.then(()=>apiRequest("/voice",{headers:session.headers,method:"PUT",body:JSON.stringify(next)}))
-      .then(()=>warn("")).catch(()=>warn("ما قدرنا نحفظ الإعدادات"));
-  }
+  const change=patch;
   function close(stop){
     if(stop)session.stop();
-    show(false);toggle(false);
+    show(false);
   }
-  const avatar=<span className="nv-avatar"><Avatar session={session} phase={phase} happy={happy} paused={!busy&&!happy}/></span>;
+  if(!slot&&!live&&!busy&&((focus&&p.hide&&page.pathname!=="/settings")||(page.pathname==="/settings"&&!open)))return null;
+  const avatar=!p.animation||p.saveData?<MessageCircle/>:<span className="nv-avatar"><Avatar session={session} phase={phase} happy={happy} paused={!busy&&!happy}/></span>;
   const panel=<aside lang={prefs.language} dir={en?"ltr":"rtl"} className={slot?"nv-board":"nv-float"+(legacy?" nv-tutor":"")} aria-label="مساعد نبراس">
     {!open?<div className="nv-mini">{live&&<button className="nv-end" onClick={()=>session.stop()}><Square/>{en?"End call":"إنهاء المكالمة"}</button>}<button className="nv-start" onClick={()=>{show(true);if(prefs.hidden)change({hidden:false})}} aria-label="فتح مساعد نبراس">
       {prefs.hidden||legacy?<MessageCircle size={20}/>:avatar}
@@ -101,24 +98,16 @@ export default function Assistant({auth,slot,bridge,legacy,menuRequest}){
     </button></div>:<div className="nv-panel">
       <header>{avatar}<div><strong>{en?"Nipras":"نبراس"}</strong>
         <small role="status" data-phase={phase}>{connected?"● ":""}{(en?english:labels)[phase]}</small></div>
-        <button aria-label={en?"Preferences":"الإعدادات"} aria-expanded={settings} onClick={()=>toggle(!settings)}><Settings/></button>
+        <button aria-label={en?"Preferences":"الإعدادات"} onClick={()=>{close(true);go("/settings?section=voice")}}><Settings/></button>
         <button aria-label={en?"Minimize":"تصغير"} onClick={()=>close(false)}><Minus/></button>
         <button aria-label={en?"Close":"إغلاق"} onClick={()=>close(true)}><X/></button>
       </header>
-      {settings&&<div className="nv-prefs">
-        <select aria-label="اللغة" value={prefs.language} onChange={e=>change({language:e.target.value})}><option value="ar">عربية فلسطينية</option><option value="en">English</option></select>
-        <select aria-label="الصوت" value={prefs.voice} onChange={e=>change({voice:e.target.value})}><option value="Puck">{en?"Male":"ذكوري"} · Puck</option><option value="Kore">{en?"Female":"أنثوي"} · Kore</option></select>
-        <label>{en?"Volume":"مستوى الصوت"} <input type="range" min="0" max="1" step=".05" value={prefs.volume}
-          onChange={e=>change({volume:+e.target.value},false)} onPointerUp={e=>change({volume:+e.currentTarget.value})} onKeyUp={e=>change({volume:+e.currentTarget.value})} onBlur={e=>change({volume:+e.currentTarget.value})}/></label>
-        <button onClick={()=>{change({hidden:true});close(true)}}><EyeOff/>{en?"Hide":"إخفاء الشخصية"}</button>
-        <small>{en?"Questions and relevant study context go to Gemini. Muting stops playback only.":"يُرسل سؤالك وسياق الدراسة اللازم إلى Gemini. الكتم يوقف التشغيل فقط."}</small>
-      </div>}
       <div className="nv-messages" ref={log} role="log">
         <p>{en?"Hi! I’m Nipras. Ask me about your lesson, or tell me where you’d like to go.":"أهلًا! أنا نبراس، مساعدك الشخصي. فيك تسألني عن درسك، أو تحكيلي وين بدك نروح بالموقع."}</p>
         {messages.map((m,i)=><p key={i} dir="auto" data-user={m.role==="user"}>{m.text?<MathText>{m.text}</MathText>:"🎙 …"}</p>)}
       </div>
       {unfinished&&(!busy||phase==="listening")&&<button className="nv-continue" onClick={()=>session.ask(en?"Finish the previous explanation from the last sentence, including the result.":"كمّل من آخر جملة بدون تكرار واذكر النتيجة النهائية.")}>{en?"Continue explanation":"كمّل الإجابة من وين وقفت"}</button>}
-      {(notice||audioNote)&&<small>{notice||audioNote}</small>}
+      {audioNote&&<small>{audioNote}</small>}
       {error&&<div role="alert">{error} <button onClick={()=>session.ask(session.last)}>{en?"Retry":"إعادة المحاولة"}</button></div>}
       {slot&&<button className="nv-continue" onClick={()=>{session.stop();bridge.board?.run("resume")}}>{en?"Continue lesson":"متابعة الشرح"}</button>}
       <form onSubmit={e=>{e.preventDefault();if(draft.trim()){session.ask(draft.trim());type("")}}}>

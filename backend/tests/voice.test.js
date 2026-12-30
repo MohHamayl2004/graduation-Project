@@ -7,7 +7,7 @@ import {signToken} from "../services/tokenService.js";
 import User from "../models/User.js";
 import {connectTestDatabase,disconnectTestDatabase} from "./helpers/testDatabase.js";
 import {EventEmitter} from "node:events";
-import {pageContext,setup,session} from "../voice/live.js";
+import {voiceFailure,pageContext,setup,session} from "../voice/live.js";
 import {consume} from "../voice/routes.js";
 import {resolveTool,reportDestination,explicitCommand,requestedReport,reportText} from "../voice/tools.js";
 import {studySnapshot} from "../routes/selectedStudyRoutes.js";
@@ -110,4 +110,12 @@ test("student-only single-use grants, preferences and bounded real study reports
   }
   process.env.NIPRAS_VOICE_ENABLED="false";
   await a.call("post","/voice/ticket").expect(503);
+});
+
+test("voice distinguishes provider limits from network disconnects without disclosing upstream details",()=>{
+  assert.equal(voiceFailure(1011,Buffer.from("Quota exceeded, check billing")),"quota");
+  assert.equal(voiceFailure(429),"quota");
+  assert.equal(voiceFailure(1011,"internal error"),"service");
+  assert.equal(voiceFailure(1008),"configuration");
+  assert.equal(voiceFailure(1006),"connection");
 });
