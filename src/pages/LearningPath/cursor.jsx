@@ -1,3 +1,4 @@
+import {usePrefs} from "../../settings/provider";
 import {createContext,useContext,useEffect,useCallback,useRef} from "react";
 import {Navigate,useLocation} from "react-router-dom";
 import {useSelectedStudy} from "../../hooks/useSelectedStudy";
@@ -6,9 +7,10 @@ import {apiRequest} from "../../services/api";
 
 export const Places=createContext({});
 export function Resume(){
+  const {p:{resume}}=usePrefs();
   const {data,error}=useSelectedStudy("/cursor");
   if(!data&&!error)return <p dir="rtl">نستعيد مكانك…</p>;
-  const path=data?.["study:last"]?.path;
+  const path=resume&&data?.["study:last"]?.path;
   return <Navigate replace to={typeof path==="string"&&/^\/(lectures\?|lesson\/|math-unit\/)/.test(path)?path:"/lectures"}/>;
 }
 export function useRemember(){
@@ -21,7 +23,8 @@ export function useRemember(){
 export function usePlace(enabled,phase){
   const remember=useRemember();
   const {pathname,search}=useLocation();
-  const saved=useContext(Places)["study:last"];
+  const previous=useContext(Places)["study:last"];
+  const saved=usePrefs().p.resume?previous:null;
   const restored=useRef(false);
   useEffect(()=>{
     if(!enabled)return;

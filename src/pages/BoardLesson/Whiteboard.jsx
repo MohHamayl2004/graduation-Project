@@ -1,4 +1,5 @@
 import {useVoiceBoard} from "../../voice/bridge";
+import {usePrefs} from "../../settings/provider";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
@@ -25,11 +26,12 @@ import part1Timings from "../../data/boards/rateOfChangePart1.timings.json";
 const content={[rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings}};
 export default function Whiteboard({code,initial,limit,onBeat}){
   const {lesson,timings}=content[code];
+  const {p}=usePrefs();
   const [first]=useState(initial);
 
   const [pos, setPos] = useState({ step: first.step, beat: first.beat, wrote: Infinity, wait: true });
   const [voice, setVoice] = useState(true);
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState(p.rate);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [over, setOver] = useState(false); // the section's last sentence was said
@@ -62,6 +64,7 @@ export default function Whiteboard({code,initial,limit,onBeat}){
 
   useEffect(() => {
     const el = audio.current = new Audio();
+    el.volume=p.board;if(p.saveData)el.preload="none";
     let frame;
     const tick = () => {
       const { step: s, beat: b, wrote, wait } = now.current;
@@ -204,7 +207,7 @@ export default function Whiteboard({code,initial,limit,onBeat}){
         <button type="button" className="bd-icon" onClick={forward} title="تخطّى السؤال" aria-label="تخطّى السؤال وشوف الجواب"><ArrowLeft size={20} /></button>
       </div>
     </> : <>
-      <p aria-live={speaks ? "off" : "polite"}>{!started ? "جاهز؟ هات دفترك وقلمك، واكتب مع الأستاذ خطوة بخطوة." : failed && voice ? <><small>الصوت غير متاح. <button onClick={()=>{setFailed(false);audio.current.load();go(pos.step,pos.beat,true)}}>إعادة المحاولة</button></small> {beat.say}</> : beat.say}</p>
+      <p aria-live={speaks ? "off" : "polite"}>{!started ? "جاهز؟ هات دفترك وقلمك، واكتب مع الأستاذ خطوة بخطوة." : failed && voice ? <><small>الصوت غير متاح. <button onClick={()=>{setFailed(false);audio.current.load();go(pos.step,pos.beat,true)}}>إعادة المحاولة</button></small> {beat.say}</> : (p.captions||!voice||!p.board?beat.say:null)}</p>
       <div>
         <button type="button" className="bd-icon" disabled={failed} aria-pressed={speaks} title={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"} aria-label={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"}
           onClick={() => { setVoice(!voice); if (started) go(pos.step, pos.beat, !voice); }}>{speaks ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>

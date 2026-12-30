@@ -1,3 +1,4 @@
+import {usePrefs} from "../../settings/provider";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, BookOpen, CalendarDays, Check, Clock3, PencilLine } from "lucide-react";
@@ -175,6 +176,7 @@ function Plans({ configured, data, open, save }) {
 }
 
 function Builder(state) {
+  const {t}=usePrefs();
   const { data, user } = state;
   const { subjects, plan, coverage } = data;
   const [assessment,setAssessment] = useState(null);
@@ -190,7 +192,7 @@ function Builder(state) {
         <span>
           الصف الثاني عشر <i /> {streamLabel(user.stream)}
         </span>
-        <h1>خريطة دراستك</h1>
+        <h1>{t("خريطة دراستك|Study map")}</h1>
         {subjects.length > 0 && <p>حدّد دروسك من مادة أو أكثر، ثم اختر أيامك ووقتك وراجع ملاءمة الخطة.</p>}
       </header>
       <Preferences plan={plan} save={state.save} onResult={setAssessment} />
@@ -248,11 +250,12 @@ function Builder(state) {
 }
 
 export default function StudyPlan() {
+  const {p}=usePrefs();
   const state = useLearning();
   return (
     <div className="app-screen flex">
       <Sidebar activeItem="studyPlan" />
-      <main className="course-map" dir="rtl">
+      <main className="course-map" dir={p.locale==="ar"?"rtl":"ltr"}>
         {state.data?.subjects ? (
           <Builder key={state.user._id || state.user.id} {...state} />
         ) : (

@@ -1,3 +1,4 @@
+import {readPrefs} from "../services/preferences.js";
 import mongoose from "mongoose";
 import { aiServiceConfig } from "../config/aiService.js";
 import { ApiError } from "../errors/ApiError.js";
@@ -113,7 +114,14 @@ export function createTutorHandlers({ chats = chatStore, openStream = openTutorS
             { type: "done", answer, refused: false },
           ];
         } else {
-          events = await openStream({ question: questionWithContext, history, profile, previousLesson, signal: upstream.signal });
+          const settings=chats===chatStore?await readPrefs(ownerId):{};
+          const style=[
+            {ar:"أجب بالعربية.",en:"Answer in English."}[settings.replyLanguage],
+            {short:"أوجز الإجابة.",long:"اشرح بالتفصيل."}[settings.detail],
+            settings.steps&&"اشرح بخطوات.",
+            settings.examples&&"يفضّل مثال محلول من المصادر خارج الاختبارات."
+          ].filter(Boolean).join(" ");
+          events = await openStream({ ...(style?{style}:{}), question: questionWithContext, history, profile, previousLesson, signal: upstream.signal });
         }
       } catch (error) {
         const failure = upstream.signal.aborted ? upstream.signal.reason : error;

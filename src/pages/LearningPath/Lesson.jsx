@@ -1,3 +1,4 @@
+import {useEffectSound} from "../../settings/provider";
 import { useEffect, useRef, useState } from "react";
 import {usePlace} from "./cursor";
 import {PlanStrip} from "../StudyPlan/PlanStrip";
@@ -30,6 +31,7 @@ function Resources({ subject, lesson }) {
   const question = "اشرح لي درس " + lesson.label + " في مادة " + nameOf(subject) + " مع مثال من المنهاج.";
   return (
     <div className="lp-resources">
+      <Link to={"/settings?section=support&new=1&context="+encodeURIComponent("درس "+lesson.id+" "+lesson.label.replace(/[^\p{L}\d ]/gu," "))}>الإبلاغ عن مشكلة</Link>
       {!lesson.path&&<small>لم تُربط صفحات الكتاب بهذا الدرس بعد.</small>}
       {lesson.path && (
         <PathLink to={lesson.path+(window.location.search.includes("plan=")?window.location.search:"")}>
@@ -131,6 +133,8 @@ function Assessment({ kind, lesson, pulse, onSave, busy }) {
 function Feedback({ kind, feedback, lesson, retry }) {
   const quiz = kind === "quiz";
   const passed = quiz && feedback.score >= lesson.pass;
+  const tone=useEffectSound(),played=useRef(false);
+  useEffect(()=>{if(!played.current&&(feedback.correct||passed)){played.current=true;tone(passed?"achievement":"correct")}},[feedback,passed,tone]);
   return (
     <div className="lp-result" data-testid="path-feedback">
       <h2>{quiz ? (passed ? "اجتزت الاختبار" : "راجع الحلول وأعِد المحاولة") : "نتيجة التدريب"}</h2>

@@ -99,7 +99,7 @@ function Streak({ data, onSave }) {
   );
 }
 
-const StudyContext = createContext(null);
+export const StudyContext = createContext(null);
 
 export function StudyButtons({ compact = false, onOpen }) {
   const tools = useContext(StudyContext);
@@ -269,7 +269,7 @@ function Tools({ token, stream, children }) {
     <>
       <StudyContext.Provider value={{ days: activity?.current, open }}>
         {children}
-        {pathname !== "/dashboard" && <StudyButtons compact />}
+        {pathname !== "/settings" && pathname !== "/dashboard" && <StudyButtons compact />}
       </StudyContext.Provider>
       {notice && (
         <button className="study-notice" onClick={() => setNotice("")}>

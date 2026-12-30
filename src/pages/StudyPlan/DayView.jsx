@@ -1,3 +1,4 @@
+import {usePrefs,format} from "../../settings/provider";
 import {Link} from "react-router-dom";
 import {ArrowLeft,BookOpen,CalendarDays,Check,Clock3,Coffee,FileText,GraduationCap,ListChecks,Lock,PenLine,Presentation,Timer} from "lucide-react";
 import SubjectArt,{palette} from "./SubjectArt";
@@ -25,10 +26,11 @@ export function DayHeader({rows,data,date,compact}){
   const {percent}=overview(work);
   const planned=work.reduce((n,r)=>n+r.a.minutes,0);
   const left=pending.reduce((n,r)=>n+minutesLeft(r,data),0);
-  const title=new Date(date+"T12:00:00Z").toLocaleDateString("ar-PS",{weekday:"long",day:"numeric",month:"long"});
+  const {p,t}=usePrefs();
+  const title=format(p,date+"T12:00:00Z",{weekday:"long",day:"numeric",month:"long"});
   return <header className={"day-hero"+(compact?" is-short":"")}>
     <div className="day-top">
-      <div><span><CalendarDays size={17}/>{title}</span><h2>{date===localDate()?"خطة اليوم":"خطة الدراسة"}</h2></div>
+      <div><span><CalendarDays size={17}/>{title}</span><h2>{date===localDate()?t("خطة اليوم|Today’s plan"):t("خطة الدراسة|Study plan")}</h2></div>
       {!!work.length&&<div className="day-ring" style={{"--amount":percent+"%"}}><b>{percent}٪</b></div>}
     </div>
     {!!work.length&&<>
@@ -41,6 +43,8 @@ export function DayHeader({rows,data,date,compact}){
   </header>
 }
 export function Session({s,number,group,current,next,plan,data,children}){
+  const {p}=usePrefs();
+  const clock=value=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)?value:new Intl.DateTimeFormat(p.locale==="ar"?"ar-PS":"en-GB",{hour:"2-digit",minute:"2-digit",hour12:p.clock===12,timeZone:"UTC",numberingSystem:p.numbers}).format(new Date("2024-01-01T"+value+":00Z"));
   const done=group.filter(x=>x.done).length;
   const finished=done===group.length;
   const start=group.find(x=>!x.done&&!x.lock)||group.find(x=>!x.done)||group[0];
@@ -55,7 +59,7 @@ export function Session({s,number,group,current,next,plan,data,children}){
       <div className="day-session">
         <div className="day-art" style={{background:palette(id).bg}}><SubjectArt id={id}/></div>
         <div><small>{s.subjectTitle} · {kind}</small>
-          <h4>{s.lessonTitle}</h4><span className="day-time">{s.start&&s.end&&<bdi dir="ltr">{s.start} – {s.end}</bdi>}<span>{s.minutes} دقيقة</span></span></div>
+          <h4>{s.lessonTitle}</h4><span className="day-time">{s.start&&s.end&&<bdi dir="ltr">{clock(s.start)} – {clock(s.end)}</bdi>}<span>{s.minutes} دقيقة</span></span></div>
         {start.lock?<small>{start.lock}</small>:<Link className="day-start" to={start.url}>{finished?"راجع":done||data.states[s.lessonId]==="in_progress"?"تابع":"ابدأ"}<ArrowLeft size={16}/></Link>}
       </div>
       <div className="day-progress"><progress value={done} max={group.length}/><small>{done} من {group.length} أنشطة</small></div>

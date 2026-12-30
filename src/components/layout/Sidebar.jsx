@@ -10,12 +10,11 @@ import {
   TrendingUp,
   CalendarDays,
   ChevronLeft,
-  LogOut,
+  Settings,
   Menu,
   X
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
 import Logo from "../common/Logo";
 import NiprasMascotMenu from "../common/NiprasMascotMenu";
 import StudentBadge from "../common/StudentBadge";
@@ -30,12 +29,12 @@ const navItems = [
   { id: "lectures", icon: PlaySquare, path: "/resume" },
   { id: "quizzes", icon: CircleHelp, path: "/quizzes" },
   { id: "progress", icon: TrendingUp, path: "/progress" },
-  { id: "studyPlan", icon: CalendarDays, path: "/study-plan" }
+  { id: "studyPlan", icon: CalendarDays, path: "/study-plan" },
+  { id: "settings", icon: Settings, path: "/settings" }
 ];
 
 export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
   const { t } = useTranslation(["nav", "common"]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef(null);
@@ -85,13 +84,6 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
   const goTo = (path) => {
     setMobileOpen(false);
     if (path) navigate(path);
-  };
-
-  const confirmLogout = () => {
-    if (!window.confirm("هل تريد تسجيل الخروج من حسابك في نبراس؟")) return;
-    setMobileOpen(false);
-    signOut();
-    navigate("/", { replace: true });
   };
 
   return (
@@ -178,19 +170,9 @@ export default function Sidebar({ activeItem = "aiTutor", mascotArt }) {
               );
             })}
           </ul>
-          {!isCollapsed && (wide || mobileOpen) && (
-            <button
-              type="button"
-              className="mt-4 flex w-full items-center border border-white/25 bg-white/10 text-start font-semibold focus-visible:outline-2 focus-visible:outline-white"
-              onClick={confirmLogout}
-            >
-              <LogOut size={19} aria-hidden="true" className="rtl:-scale-x-100" />
-              <span>تسجيل الخروج</span>
-            </button>
-          )}
         </nav>
         <div className="app-drawer-account">
-          <NiprasMascotMenu art={mascotArt || <img src={mascotConfig.image} alt="" />} enabled={wide || mobileOpen} onOpenChange={setAccountOpen} onNavigate={() => setMobileOpen(false)} onLogout={confirmLogout} />
+          <NiprasMascotMenu art={mascotArt || <img src={mascotConfig.image} alt="" />} enabled={wide || mobileOpen} onOpenChange={setAccountOpen} onNavigate={() => setMobileOpen(false)} />
           <StudentBadge onNavigate={() => setMobileOpen(false)} />
         </div>
       </aside>

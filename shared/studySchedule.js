@@ -60,9 +60,11 @@ export function generateStudySchedule(input, assessment, now = new Date(), maste
 
 // Both catalog editions share the same break, split and activity accounting.
 export function schedulePrepared(preferences, lessons, assessment, now = new Date(), masteryByLesson = {}) {
+  const limits={...scheduleRules,maxContinuousMinutes:preferences.duration??scheduleRules.maxContinuousMinutes,breakMinutes:preferences.rest??scheduleRules.breakMinutes};
+  if(!Number.isInteger(limits.maxContinuousMinutes)||limits.maxContinuousMinutes<5||!Number.isInteger(limits.breakMinutes)||limits.breakMinutes<1||limits.breakMinutes>=limits.maxContinuousMinutes)throw Error("مدة الجلسة والاستراحة غير صالحة");
   const profile = varkProfile(assessment?.scores);
   const requiredStudyMinutes = lessons.reduce((n, l) => n + l.minutes, 0);
-  const base = { version: scheduleRules.version, generatedAt: new Date(now).toISOString(), assessment: assessment ? { version: assessment.version, ...profile } : { version: null, explanation: profile.explanation }, mastery: { version: masteryRules.version, snapshot: masterySnapshot(masteryByLesson, preferences.lessonIds) }, rules: structuredClone(scheduleRules), requiredStudyMinutes, lessons, sessions: [], breaks: [], days: [], remaining: [] };
+  const base = { version: limits.version, generatedAt: new Date(now).toISOString(), assessment: assessment ? { version: assessment.version, ...profile } : { version: null, explanation: profile.explanation }, mastery: { version: masteryRules.version, snapshot: masterySnapshot(masteryByLesson, preferences.lessonIds) }, rules: structuredClone(limits), requiredStudyMinutes, lessons, sessions: [], breaks: [], days: [], remaining: [] };
   if (preferences.type === "weekly") {
     let cursor = 0, remainingLoad = requiredStudyMinutes;
     base.days = preferences.studyDays.map((date, dayIndex, days) => {
@@ -87,13 +89,13 @@ export function schedulePrepared(preferences, lessons, assessment, now = new Dat
   for (const slot of windows) {
     let cursor = timeMinutes(slot.start), end = timeMinutes(slot.end), continuous = 0;
     while (cursor < end && lessonIndex < lessons.length) {
-      if (continuous === scheduleRules.maxContinuousMinutes) {
-        if (end - cursor <= scheduleRules.breakMinutes) break;
-        base.breaks.push({ date: slot.date, start: clock(cursor), end: clock(cursor + scheduleRules.breakMinutes), minutes: scheduleRules.breakMinutes });
-        cursor += scheduleRules.breakMinutes; continuous = 0;
+      if (continuous === limits.maxContinuousMinutes) {
+        if (end - cursor <= limits.breakMinutes) break;
+        base.breaks.push({ date: slot.date, start: clock(cursor), end: clock(cursor + limits.breakMinutes), minutes: limits.breakMinutes });
+        cursor += limits.breakMinutes; continuous = 0;
       }
       const lesson = lessons[lessonIndex], start = cursor, activities = [];
-      const capacity = Math.min(end - cursor, scheduleRules.maxContinuousMinutes - continuous);
+      const capacity = Math.min(end - cursor, limits.maxContinuousMinutes - continuous);
       let used = 0;
       while (used < capacity && activityIndex < lesson.activities.length) {
         const activity = lesson.activities[activityIndex];
@@ -108,7 +110,7 @@ export function schedulePrepared(preferences, lessons, assessment, now = new Dat
       }
       if(!used){
         if(end-cursor<4)break;
-        continuous=scheduleRules.maxContinuousMinutes;
+        continuous=limits.maxContinuousMinutes;
         continue;
       }
       cursor += used; continuous += used;
@@ -126,6 +128,6 @@ export function schedulePrepared(preferences, lessons, assessment, now = new Dat
   const availableMinutes = preferences.totalMinutes;
   const scheduledStudyMinutes = base.sessions.reduce((n, s) => n + s.minutes, 0);
   const breakMinutes = base.breaks.reduce((n, b) => n + b.minutes, 0);
-  const requiredBreakMinutes = Math.floor((requiredStudyMinutes - 1) / scheduleRules.maxContinuousMinutes) * scheduleRules.breakMinutes;
+  const requiredBreakMinutes = Math.floor((requiredStudyMinutes - 1) / limits.maxContinuousMinutes) * limits.breakMinutes;
   return { ...base, availableMinutes, scheduledStudyMinutes, breakMinutes, requiredBreakMinutes, requiredTotalMinutes: requiredStudyMinutes + requiredBreakMinutes, remainingStudyMinutes: requiredStudyMinutes - scheduledStudyMinutes, unusedMinutes: availableMinutes - scheduledStudyMinutes - breakMinutes };
 }

@@ -7,6 +7,8 @@ const errors={
   invalid:"تعذّر استقبال الصوت. جرّب التسجيل من جديد.",
   empty:"ما وصلني صوت واضح. جرّب مرة ثانية أو اكتب سؤالك.",
   timeout:"تأخّر الرد. جرّب مرة ثانية.",
+  quota:"تعذّر الرد بسبب حدّ استخدام Gemini. راجع حصة المشروع والفوترة في Google AI Studio قبل إعادة المحاولة.",
+  service:"خدمة Gemini لم تُكمل الرد. حاول لاحقًا.",
   configuration:"تعذّر تفعيل الصوت. راجع إعدادات Gemini على الخادم.",
   connection:"انقطع الاتصال بنبراس. تأكد من الإنترنت وحاول مرة ثانية."
 };
@@ -39,6 +41,8 @@ export class Conversation {
     this.interrupt();
     this.live=null;
     this.sound.release();
+    const messages=this.state.messages;
+    if(error&&messages.at(-1)?.role==="user"&&!messages.at(-1).text)this.update({messages:messages.slice(0,-1)});
     this.update({live:false,phase:error?"error":"idle",connected:false,error});
   }
   async startLive(){
@@ -47,7 +51,7 @@ export class Conversation {
     const gate=this.live=new SpeechGate();
     const current=()=>this.live===gate;
     this.last="";
-    this.bridge.board?.pause();
+    if(this.prefs?.pause!==false)this.bridge.board?.pause();
     this.update({live:true,phase:"connecting",error:"",notice:""});
     this.unlock();
     try{
@@ -87,7 +91,7 @@ export class Conversation {
     if(this.prefs.sound)this.sound.unlock().catch(()=>this.update({notice:"الصوت غير متاح. الرد رح يظهر كتابة."}));
   }
   configure(prefs){
-    if(this.prefs&&(this.prefs.voice!==prefs.voice||this.prefs.language!==prefs.language))this.stop();
+    if(this.prefs&&(this.prefs.formal!==prefs.formal||this.prefs.voice!==prefs.voice||this.prefs.language!==prefs.language))this.stop();
     this.prefs=prefs;
     this.sound.volume(prefs);
     if(!this.sound.sources.size&&this.state.phase==="speaking")this.update({phase:this.pending?"thinking":this.live?"listening":"idle"});
@@ -105,7 +109,7 @@ export class Conversation {
     this.inputTurn=turn;
     const id=++this.serial,current=()=>this.serial===id;
     this.pending=true;
-    this.bridge.board?.pause();
+    if(this.prefs?.pause!==false)this.bridge.board?.pause();
     this.last=text;
     this.update({phase:turn?"recording":"connecting",error:"",notice:"",unfinished:false});
     const mic=!text;
@@ -137,6 +141,7 @@ export class Conversation {
         if(!current())return;
         const m=JSON.parse(e.data);
         if(m.error==="idle"&&!this.pending){this.ws=null;this.update({connected:false});return}
+        if(m.error==="quota"&&this.prefs.language==="en")return this.stop("Gemini usage limit reached. Check project quota and billing in Google AI Studio.");
         if(m.error)return this.stop(errors[m.error]||errors.connection);
         if(m.interrupted)this.sound.stop();
         if(m.captureEnded){

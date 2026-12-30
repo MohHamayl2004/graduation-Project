@@ -1,3 +1,4 @@
+import {useMemo} from "react";
 import {VoiceBridge,useBridge} from "../voice/bridge";
 const Assistant=lazy(()=>import("../voice/Assistant"));
 import {
@@ -13,6 +14,7 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTutorChat } from "../hooks/useTutorChat.js";
 import { useTutorCharacter } from "../hooks/useTutorCharacter.js";
+import {usePrefs} from "../settings/provider";
 import { readSettings } from "./companionState.js";
 import { matchVoiceCommand } from "./voiceNavigation.js";
 import { useVoiceNavigation } from "./useVoiceNavigation.js";
@@ -36,13 +38,23 @@ export function TutorCompanionProvider({ children }) {
   function closeBoard() {
     setBoardOpen(false);
   }
-  const [settings, setSettings] = useState(() => {
+  const {p,focus}=usePrefs();
+  const [local,setLocal]=useState(() => {
     try {
       return readSettings(localStorage.getItem(storageKey));
     } catch {
       return readSettings(null);
     }
   });
+  const teacher=Object.fromEntries(Object.entries(p).filter(([k])=>k.startsWith("teacher")).map(([k,v])=>[k[7].toLowerCase()+k.slice(8),v]));
+  const settings=useMemo(()=>({...local,...teacher,voice:local.temporaryVoice??teacher.voice, motion:p.motion||focus&&p.still?0:teacher.motion,quality:p.saveData?"low":teacher.quality}),[local,p,focus]);
+  function setSettings(change){
+    setLocal(old=>{
+      const next=typeof change==="function"?change(settings):change;
+      return {...old,...next,temporaryVoice:next.voice!==settings.voice?next.voice:old.temporaryVoice};
+    });
+  }
+  useEffect(()=>{setLocal(old=>({...old,temporaryVoice:undefined}))},[p.teacherVoice]);
   const character = useTutorCharacter(tutor.state, auth?.token, settings);
   const chat = {
     ...tutor,
@@ -84,7 +96,7 @@ export function TutorCompanionProvider({ children }) {
 
   useEffect(() => {
     try {
-      if (auth.user) localStorage.setItem(storageKey, JSON.stringify(settings));
+      if (auth.user) localStorage.setItem(storageKey, JSON.stringify({...settings,wakeWord:undefined,temporaryVoice:undefined}));
     } catch {
       /* Private mode may deny storage. */
     }
@@ -94,7 +106,7 @@ export function TutorCompanionProvider({ children }) {
   }, [auth?.token, character.interrupt]);
   useEffect(() => {
     const focus = () => {
-      setSettings((s) => ({
+      setLocal((s) => ({
         ...s,
         mode: s.mode === "hidden" ? "floating" : s.mode,
       }));

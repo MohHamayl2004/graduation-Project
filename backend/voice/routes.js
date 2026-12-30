@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 import {randomUUID} from "node:crypto";
 import asyncHandler from "../middleware/asyncHandler.js";
 
-const Preferences=mongoose.model("VoicePreferences",new mongoose.Schema({
-  owner:{type:mongoose.Schema.Types.ObjectId,unique:true},language:String,voice:String,sound:Boolean,volume:Number,hidden:Boolean
+export const Preferences=mongoose.model("VoicePreferences",new mongoose.Schema({
+  owner:{type:mongoose.Schema.Types.ObjectId,unique:true},language:String,voice:String,sound:Boolean,volume:Number,hidden:Boolean,options:mongoose.Schema.Types.Mixed
 }));
 const defaults={language:"ar",voice:"Puck",sound:true,volume:.8,hidden:false};
 export function preferences(v){
@@ -23,7 +23,7 @@ const router=Router();
 router.use((req,res,next)=>req.user.role==="student"?next():res.status(403).json({message:"للطلاب فقط"}));
 router.get("/",asyncHandler(async(req,res)=>{
   const prefs=await Preferences.findOne({owner:req.user._id}).lean();
-  res.json({prefs:preferences(prefs)||defaults,enabled:enabled()});
+  res.json({prefs:preferences({...defaults,...prefs})||defaults,enabled:enabled()});
 }));
 router.put("/",asyncHandler(async(req,res)=>{
   const prefs=preferences(req.body);

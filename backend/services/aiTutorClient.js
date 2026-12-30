@@ -26,7 +26,7 @@ const followUp = /^(?:(?:ممكن|لو سمحت) )?(?:اعط(?:ني|يني) مث
 // Opens the stream and checks the response BEFORE anything is sent to the
 // student, so "the AI service is down" is still a normal JSON 503 and not a
 // half-started stream. Returns an async iterator of contract-v1 events.
-export async function openTutorStream({ question, history = [], profile, previousLesson, signal, config = aiServiceConfig(), retrieve = searchCurriculum }) {
+export async function openTutorStream({ style="", question, history = [], profile, previousLesson, signal, config = aiServiceConfig(), retrieve = searchCurriculum }) {
   if (config.provider === "qwen" || config.provider === "gemini") {
     signal?.throwIfAborted();
     const input = commandText(question);
@@ -46,7 +46,7 @@ export async function openTutorStream({ question, history = [], profile, previou
     }
     if (!passages.length)
       return localReply("لم أجد في دروس نبراس المتاحة لحسابك ما يجيب عن هذا السؤال. اكتب اسم الدرس أو رقمه مع سؤالك.", "NO_BOOK_RETRIEVAL");
-    return openQwenTutorStream({ question, history: continued ? history.slice(-2) : [], signal, config, passages });
+    return openQwenTutorStream({ style, question, history: continued ? history.slice(-2) : [], signal, config, passages });
   }
   if (!config.key) throw new ApiError(503, "AI_MISCONFIGURED", "المدرّس الذكي غير مُعدّ على الخادم");
   let response;
@@ -54,7 +54,7 @@ export async function openTutorStream({ question, history = [], profile, previou
     response = await fetch(`${config.url}/v1/tutor/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Nipras-Service-Key": config.key },
-      body: JSON.stringify({ question, history }),
+      body: JSON.stringify({ question, history:style?[{role:"user",content:style},...history]:history }),
       signal
     });
   } catch (error) {

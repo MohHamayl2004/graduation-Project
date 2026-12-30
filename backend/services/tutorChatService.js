@@ -2,6 +2,7 @@ import {bookTutorQuestion} from "../../shared/lessonBook.js";
 import mongoose from "mongoose";
 import { ApiError } from "../errors/ApiError.js";
 import { imageEnabled, rasterType } from "./tutorImage.js";
+import {readPrefs} from "./preferences.js";
 import AIChat from "../models/AIChat.js";
 
 // How much of the conversation the AI service sees for a follow-up question.
@@ -29,15 +30,36 @@ export const chatSummaryDto = (chat) => ({ id: String(chat._id), title: chat.tit
 
 export const chatDto = (chat) => ({ ...chatSummaryDto(chat), messages: (chat.messages || []).map(messageDto) });
 
+// Volatile conversations never enter MongoDB or the history list.
+const temporary=new Map();
+export function forgetTemporary(owner){
+ for(const [id,chat] of temporary)if(String(chat.owner)===String(owner))temporary.delete(id);
+}
+function lookup(owner,id){
+ const chat=temporary.get(String(id));
+ if(!chat||String(owner)!==String(chat.owner))return;
+ if(chat.$locals.until<Date.now()){temporary.delete(String(id));return}
+ return chat;
+}
+setInterval(()=>{for(const [id,chat] of temporary)if(chat.$locals.until<Date.now())temporary.delete(id)},60000).unref();
+
 // Every lookup is by owner AND id: a chat id alone never grants access.
 export async function findOwnChat(ownerId, chatId) {
   if (!mongoose.isValidObjectId(chatId)) throw notFound();
-  const chat = await AIChat.findOne({ _id: chatId, owner: ownerId });
+  const chat = lookup(ownerId,chatId) || await AIChat.findOne({ _id: chatId, owner: ownerId });
   if (!chat) throw notFound();
   return chat;
 }
 
-export const createChat = (ownerId, { title } = {}) => AIChat.create({ owner: ownerId, ...(title ? { title } : {}) });
+export async function createChat(ownerId,{title}={}){
+ const values={owner:ownerId,...(title?{title}:{})};
+ if((await readPrefs(ownerId)).history)return AIChat.create(values);
+ const chat=new AIChat({...values,createdAt:new Date(),updatedAt:new Date()});
+ chat.$locals.until=Date.now()+3600000;
+ if(temporary.size>=200)temporary.delete(temporary.keys().next().value);
+ temporary.set(String(chat._id),chat);
+ return chat;
+}
 
 // Copy one exchange atomically. Repeating a save returns the same notebook chat
 // without overwriting follow-up questions or requiring the original chat later.
@@ -52,7 +74,7 @@ export const listChats = (ownerId) => AIChat.find({ owner: ownerId }).select("ti
 
 export async function deleteChat(ownerId, chatId) {
   const chat = await findOwnChat(ownerId, chatId);
-  await chat.deleteOne();
+  if(!temporary.delete(String(chat._id)))await chat.deleteOne();
 }
 
 // The turns the AI service reads as context: answered exchanges only.
@@ -69,7 +91,10 @@ export async function addUserMessage(chat, content) {
   const linked=[1,2].some(page=>bookTutorQuestion("1-1",page)===content);
   chat.messages.push({role:"user",content,...(linked?{studyLessonId:"math-u1-l1"}:{})});
   if (isFirst) chat.title = content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH).trim()}…` : content;
-  await chat.save();
+  if(chat.$locals.until){
+    chat.$locals.until=Date.now()+3600000;
+    if(chat.messages.length>40)chat.messages.splice(0,chat.messages.length-40);
+  }else await chat.save();
   return chat.messages[chat.messages.length - 1];
 }
 
@@ -85,6 +110,8 @@ export async function saveAssistantMessage(ownerId, chatId, messageId, result) {
     ...(result.calculation ? { calculation: result.calculation } : {}),
     meta: result.meta || {}
   };
+  const temp=lookup(ownerId,chatId);
+  if(temp){temp.messages.push(message);return message}
   await AIChat.updateOne({ _id: chatId, owner: ownerId }, { $push: { messages: message }, $set: { updatedAt: new Date() } });
   return message;
 }

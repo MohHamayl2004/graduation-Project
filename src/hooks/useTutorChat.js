@@ -1,3 +1,4 @@
+import {usePrefs} from "../settings/provider";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -13,17 +14,22 @@ export function useTutorChat({ autoOpen = true, title } = {}) {
   const requestedChatId = searchParams.get("chat");
   const { auth } = useAuth();
   const token = auth?.token;
+  const {p:{history}}=usePrefs();
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const controller = useRef(null);
 
   useEffect(() => {
     if (!token || !autoOpen) return undefined;
     let cancelled = false;
+    if(!history&&!requestedChatId){
+      controller.current?.abort();
+      dispatch({type:"chatOpened",chat:{id:null,messages:[]}});
+    }
     listChats(token)
       .then(async ({ chats }) => {
         if (cancelled) return;
         dispatch({ type: "chatsLoaded", chats });
-        const chatId = requestedChatId || chats[0]?.id;
+        const chatId = requestedChatId || (history&&chats[0]?.id);
         if (chatId) {
           const { chat } = await getChat(token, chatId);
           if (!cancelled) dispatch({ type: "chatOpened", chat });
@@ -31,7 +37,7 @@ export function useTutorChat({ autoOpen = true, title } = {}) {
       })
       .catch((error) => !cancelled && dispatch({ type: "failed", message: error.message }));
     return () => { cancelled = true; };
-  }, [token, requestedChatId, autoOpen]);
+  }, [token, requestedChatId, autoOpen,history]);
 
   // Leaving the page stops the answer (and, through the API, the model).
   useEffect(() => () => controller.current?.abort(), []);

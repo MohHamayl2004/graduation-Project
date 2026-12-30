@@ -180,10 +180,10 @@ export default function Preferences({ plan, save, onResult }) {
       <div className="prefs-actions">
         <button className={later || complete ? "map-link" : "map-primary"} disabled={updating}
           onClick={() => { setOpen(true); setNotice(""); }}>{action}</button>
-        {!complete && !later && <button className="map-link" onClick={event => {
+        {!complete && !later && save && <button className="map-link" onClick={event => {
           const map = event.currentTarget.closest(".course-map");
           setLater(true);
-          requestAnimationFrame(() => map.querySelector(".map-plans, .study-arc, .map-empty")?.scrollIntoView({block:"start"}));
+          requestAnimationFrame(() => map?.querySelector(".map-plans, .study-arc, .map-empty")?.scrollIntoView({block:"start"}));
         }}>لاحقًا، أكمل لخطتي</button>}
         {pending && <button className="map-primary" disabled={updating} onClick={apply}>
           {updating ? "جارٍ التحديث…" : "تحديث توزيع الأنشطة في خططي الحالية"}

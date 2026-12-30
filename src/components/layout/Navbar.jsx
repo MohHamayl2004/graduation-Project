@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Bell, CircleHelp, Search } from "lucide-react";
+import {Alerts} from "../../settings/provider";
+import {Link} from "react-router-dom";
+import { CircleHelp, Search } from "lucide-react";
 
 export default function Navbar({
   searchPlaceholder,
@@ -37,21 +39,13 @@ export default function Navbar({
 
         <div className={`order-1 flex w-full min-w-0 items-center justify-end gap-2 ps-16 text-ink-muted lg:order-none lg:w-auto lg:shrink-0 lg:gap-3 lg:ps-0`}>
           {children}
-          <button
-            type="button"
-            aria-label={t("nav.notifications")}
-            className="relative grid h-11 w-11 place-items-center rounded-full transition-colors duration-base hover:bg-surface-alt"
-          >
-            <Bell size={compact ? 18 : 19} />
-            {showNotificationDot ? <span className="absolute end-2.5 top-2.5 h-2 w-2 rounded-full bg-error" /> : null}
-          </button>
-          <button
-            type="button"
+          <Alerts gear/>
+          <Link to="/settings?section=help"
             aria-label={t("nav.help")}
             className="grid h-11 w-11 place-items-center rounded-full transition-colors duration-base hover:bg-surface-alt"
           >
             <CircleHelp size={compact ? 18 : 19} />
-          </button>
+          </Link>
         </div>
       </div>
     </header>

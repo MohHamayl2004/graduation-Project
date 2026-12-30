@@ -1,3 +1,4 @@
+import {usePrefs} from "../../settings/provider";
 import {SubjectList} from "../LearningPath/Trail";
 import SubjectArt from "../StudyPlan/SubjectArt";
 import {nameOf} from "../StudyPlan/course";
@@ -17,6 +18,7 @@ import RateStudy from "../LearningPath/RateStudy";
 import "../StudyPlan/strip.css";
 
 function Bank({params}){
+  const {t,p}=usePrefs();
   const {data,error,reload}=useSelectedStudy();
   const cursor=useSelectedStudy("/cursor");
   const [filters,set]=useState({});
@@ -37,7 +39,7 @@ function Bank({params}){
         started:!!completed||marks.some(m=>data.reports[m.id]?.answered),
         bank:marks.reduce((n,m)=>n+(data.bank[m.id]?.length||0),0)}];
     }));
-    return <><h1>اختباراتي</h1><p className="qc-lead">اختر المادة لاستعراض الاختبارات والأسئلة الوزارية.</p>
+    return <><h1>{t("اختباراتي|My tests")}</h1><p className="qc-lead">{t("اختر المادة لاستعراض الاختبارات والأسئلة الوزارية.|Choose a subject to browse tests and past exams.")}</p>
       <SubjectList subjects={data.courses||[]} tests={tests}/></>;
   }
   const base="/quizzes?subject="+encodeURIComponent(subject.id);
@@ -47,7 +49,7 @@ function Bank({params}){
   const groups=marks.filter(m=>tab==="tests"?m.quizSize:data.bank[m.id]?.length);
   const matches=m=>(!filters.unit||m.unit===filters.unit)&&(!filters.id||m.id===filters.id)&&(!filters.search||[m.label,m.unit].join(" ").includes(filters.search.trim()));
   const history=(data.attempts||[]).filter(a=>marks.some(m=>m.id===a.lessonId&&matches(m)));
-  const tabs={tests:"اختبارات الدروس",bank:"الأسئلة الوزارية",errors:"مراجعة أخطائي",results:"نتائج محاولاتي"};
+  const tabs=p.locale==="en"?{tests:"Lesson tests",bank:"Past exams",errors:"My mistakes",results:"Results"}:{tests:"اختبارات الدروس",bank:"الأسئلة الوزارية",errors:"مراجعة أخطائي",results:"نتائج محاولاتي"};
   return <>
     <Link className="qc-back" to="/quizzes"><ArrowRight size={18}/>العودة إلى جميع المواد</Link>
     <header className="qc-head"><SubjectArt id={subject.id}/><div><small>اختباراتي</small><h1>{nameOf(subject)}</h1></div></header>

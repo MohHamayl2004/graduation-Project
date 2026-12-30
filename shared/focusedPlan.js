@@ -1,5 +1,6 @@
 import {boardActivities,partsFor} from "./boards.js";
 import { studyLessons, studySubjects } from "./studyPlanCatalog.js";
+import {validSetting} from "./preferences.js";
 import { subjectsFor } from "./learningMap.js";
 import { normalizeStudyPlan } from "./studyPlanRules.js";
 import { lessonActivities, schedulePrepared, varkProfile, scheduleRules } from "./studySchedule.js";
@@ -27,9 +28,9 @@ export const selectionRows = stream => focusCatalog(stream).flatMap(s => s.lesso
 })));
 
 export const complete = state => ["completed","mastered"].includes(state);
-export function selectionEstimate(ids, stream, states = {}, assessment = null) {
+export function selectionEstimate(ids, stream, states = {}, assessment = null, mode="auto") {
   const rows = selectionRows(stream);
-  const result = assessment?.completedAt ? assessment : null;
+  const result = mode!=="auto"&&validSetting("mode",mode)?{version:"manual",scores:{[mode]:1}}:assessment?.completedAt ? assessment : null;
   const profile = varkProfile(result?.scores);
   const lessons = rows.filter(r => ids.includes(r.lessonId)).map(row => {
     const review = complete(states[row.lessonId]);
@@ -63,7 +64,12 @@ export function buildFocus(input, stream, states = {}, assessment = null, groups
 }
 function allocateFocus(input,stream,states,assessment,groups){
   const form = normalizeStudyPlan(input, selectionRows(stream));
-  const {lessons,result} = selectionEstimate(form.lessonIds,stream,states,assessment);
+  for(const key of ["duration","rest","mode"]){
+    if(input[key]==null)continue;
+    if(!validSetting(key,input[key]))throw new Error("تحقق من خيارات الجلسة");
+    form[key]=input[key];
+  }
+  const {lessons,result} = selectionEstimate(form.lessonIds,stream,states,assessment,form.mode);
   if(input.origin){
     lessons.sort((a,b)=>input.lessonIds.indexOf(a.lessonId)-input.lessonIds.indexOf(b.lessonId));
     for(const l of lessons){
@@ -122,7 +128,7 @@ function allocateFocus(input,stream,states,assessment,groups){
   if (missing && form.type === "weekly" && days < 7)
     tips.push("تبقّى " + missing + " دقيقة بلا مكان. زد ميزانية يوم دراسي أو حوّل يوم راحة متاحًا إلى دراسة.");
   if (!missing) tips.push("خطتك قابلة للتنفيذ. وزّعنا " + minutes + " دقيقة على " + new Set(schedule.sessions.map(s=>s.date)).size + " من الأيام المحددة.");
-  const deficit = form.type === "daily" ? Math.max(missing, minutes + Math.floor((minutes-1)/scheduleRules.maxContinuousMinutes)*scheduleRules.breakMinutes - available) : Math.max(0,minutes-(available??0));
+  const deficit = form.type === "daily" ? Math.max(missing, minutes + Math.floor((minutes-1)/schedule.rules.maxContinuousMinutes)*schedule.rules.breakMinutes - available) : Math.max(0,minutes-(available??0));
   const reason = !missing ? "" : form.type === "weekly" && available >= minutes
     ? "لا تتسع الميزانيات لدرس كامل. زد ميزانية أحد الأيام أو قلّل الدروس."
     : "الوقت غير كافٍ. أضف " + deficit + " دقيقة لفترة مناسبة أو قلّل الدروس.";

@@ -1,3 +1,5 @@
+import {usePrefs} from "../../settings/provider";
+import {fields} from "../../../shared/preferences";
 import {DayHeader,Session} from "./DayView";
 import {useEffect,useRef,useState} from "react";
 import {Score,Evaluation} from "./Performance";
@@ -16,7 +18,14 @@ import {colors} from "./course";
 import "./selected.css";
 
 const dayName = date=>new Date(date+"T12:00:00Z").toLocaleDateString("ar-PS",{weekday:"long",day:"numeric",month:"long"});
-const empty = ()=>({type:"daily",goal:"regular",periodStart:localDate(),lessonIds:[],studyDays:[],budgets:{},slots:[{start:"",end:""}],examDate:""});
+function newForm(p,date=localDate()){
+ const [hour,minutes]=p.start.split(":").map(Number);
+ const end=Math.min(1439,hour*60+minutes+p.goal+Math.floor((p.goal-1)/p.duration)*p.rest);
+ const time=[Math.floor(end/60),end%60].map(n=>String(n).padStart(2,"0")).join(":");
+ const studyDays=Array.from({length:7},(_,i)=>addDays(date,i)).filter(d=>p.days.includes(new Date(d+"T12:00Z").getUTCDay()));
+ return {...blank(),periodStart:date,duration:p.duration,rest:p.rest,mode:p.mode,examCount:({light:1,balanced:3,intensive:5})[p.intensity],studyDays,budgets:Object.fromEntries(studyDays.map(d=>[d,p.goal])),slots:[{start:p.start,end:time}]}
+}
+const blank = ()=>({type:"daily",goal:"regular",periodStart:localDate(),lessonIds:[],studyDays:[],budgets:{},slots:[{start:"",end:""}],examDate:""});
 const status = s=>complete(s) ? "✓ مكتمل" : s==="revision" ? "مراجعة" : s==="in_progress" ? "قيد التقدّم" : "جديد";
 
 function IndexDialog({subject,selected,states,set,close,legacy}){
@@ -48,6 +57,7 @@ function IndexDialog({subject,selected,states,set,close,legacy}){
 }
 
 function Availability({form,change}){
+  const {p}=usePrefs();
   const weekly=form.type==="weekly",linked=!!form.parentWeeklyId;
   const dates=validDate(form.periodStart)?Array.from({length:7},(_,i)=>addDays(form.periodStart,i)):[];
   const slots=form.slots.map(slot=>({...slot,date:form.periodStart}));
@@ -60,7 +70,7 @@ function Availability({form,change}){
     <div className="pick-fields">
       <label>نوع الخطة<select disabled={linked} value={form.type} onChange={e=>change({type:e.target.value})}><option value="daily">يومية</option><option value="weekly">أسبوعية</option></select></label>
       <label>هدف الدراسة<select disabled={linked} value={form.goal} onChange={e=>change({goal:e.target.value})}><option value="regular">دراسة اعتيادية</option><option value="exam">تحضير لامتحان</option></select></label>
-      <label>{weekly?"بداية الأسبوع":"تاريخ الدراسة"}<input disabled={linked} type="date" value={form.periodStart} onChange={e=>change({periodStart:e.target.value,studyDays:[],budgets:{}})}/></label>
+      <label>{weekly?"بداية الأسبوع":"تاريخ الدراسة"}<input disabled={linked} type="date" value={form.periodStart} onChange={e=>{const periodStart=e.target.value,initial=validDate(periodStart)?newForm(p,periodStart):null;change({periodStart,studyDays:initial?.studyDays||[],budgets:initial?.budgets||{}})}}/></label>
       {form.goal==="exam"&&<label>موعد الامتحان<input disabled={linked} type="date" min={form.periodStart} value={form.examDate} onChange={e=>change({examDate:e.target.value})}/></label>}
     </div>
     {weekly?<><p>اختر أيام الدراسة وحدّد ميزانية كل يوم بالدقائق إذا رغبت. بتحدد الساعات عند تجهيز اليومية.</p>
@@ -169,6 +179,8 @@ export function SelectedPlans({data,onFollow,linkDay,editBoard,refresh,store,rem
 }
 
 export default function SelectedStudy({user,children,legacy,assessment,subjects}){
+  const {p:prefs}=usePrefs();
+  const empty=()=>newForm(prefs);
   const {request,reload,error,data}=useSelectedStudy();
   const store="nipras.pick."+ (user._id||user.id)+"."+user.stream;
   const adviceKey=store+".advice";
@@ -177,7 +189,7 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
   const [form,setForm]=useState(()=>{
     try{
       const draft=JSON.parse(localStorage.getItem(store));
-      if(Array.isArray(draft?.lessonIds)&&Array.isArray(draft.slots)&&Array.isArray(draft.studyDays)&&draft.budgets)return draft;
+      if(draft?.lessonIds?.length&&Array.isArray(draft?.lessonIds)&&Array.isArray(draft.slots)&&Array.isArray(draft.studyDays)&&draft.budgets)return draft;
     }catch{ /* Storage can be unavailable in private browsing. */ }
     return empty();
   });
@@ -214,7 +226,7 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
   const selected=catalog.flatMap(s=>s.lessons).filter(l=>form.lessonIds.includes(l.id));
   const suggestion=data?.plans.find(p=>p._id===form.origin)?.suggestion;
   const input={...form,enrich:suggestion?.enrich,availability:form.slots.map(s=>({...s,date:form.periodStart}))};
-  const estimate=selectionEstimate(form.lessonIds,user.stream,data?.states,assessment);
+  const estimate=selectionEstimate(form.lessonIds,user.stream,data?.states,assessment,form.mode);
   const groups=Object.fromEntries(selected.filter(l=>data?.bank?.[l.id]?.length).map(l=>[l.id,suggestion?.pools[l.id]?.slice(0,form.examCount??3)??examGroup(data.bank[l.id],data.reports[l.id].history,form.examCount)]));
   let review,reason="";
   try{review=buildFocus(input,user.stream,data?.states,assessment,groups);reason=review.reason}
@@ -239,6 +251,12 @@ export default function SelectedStudy({user,children,legacy,assessment,subjects}
           {!!suggestion?.exhausted.length&&<p>نفدت الأسئلة الجديدة في بعض الدروس. ستعيد التدريب على أسئلة سابقة.</p>}
           <button className="map-link" onClick={()=>change({...empty(),origin:null})}>خطة مستقلة</button></div>}
         <h2>اختيارات خطتك · {selected.length} درس</h2>
+        {!form.origin&&!form.parentWeeklyId&&<button className="map-link" onClick={()=>change({...newForm(prefs,form.periodStart),type:form.type,goal:form.goal,lessonIds:form.lessonIds,examDate:form.examDate})}>تطبيق تفضيلاتي على هذه المسودة</button>}
+        {prefs.weakReview&&data?.marks.some(m=>m.quiz?.last!=null&&m.quiz.last<60)&&<p>نقترح مراجعة {data.marks.filter(m=>m.quiz?.last!=null&&m.quiz.last<60).map(m=>m.label).join("، ")}</p>}
+        {selected.length>0&&<div className="ns-actions">{["mode","duration","rest"].map(k=>{
+          const [name,options,titles]=fields.study[k];
+          return <label key={k}>{name.split("|")[0]} <select value={form[k]??options[0]} onChange={e=>change({[k]:options[e.target.selectedIndex]})}>{options.map((o,i)=><option key={o} value={o}>{titles?.split("|")[0].split("،")[i]||o}</option>)}</select></label>
+        })}</div>}
         {catalog.map(s=><button key={s.id} disabled={!!form.parentWeeklyId} className="map-link" onClick={()=>setSubject(s)}>{s.title} · {s.lessons.filter(l=>form.lessonIds.includes(l.id)).length} · تعديل</button>)}
         {form.parentWeeklyId&&<button className="map-link" onClick={()=>change({...empty(),parentWeeklyId:null})}>خطة مستقلة</button>}
         <p>{selected.map(l=>l.label).join("، ")||"افتح مادة وحدّد الدروس اللي بدك تدرسها."}</p>

@@ -1,3 +1,5 @@
+import {useEffectSound} from "../../settings/provider";
+import {Link as SupportLink} from "react-router-dom";
 import {useContext} from "react";
 import {Places,useRemember} from "./cursor";
 import QuizMath from "../Quizzes/MathText";
@@ -87,6 +89,7 @@ function Fragment({item}){
 }
 function Question({lesson,planId,numbers,question:q,history,request,reload,select,wrong}){
   const input=useRef(null);
+  const tone=useEffectSound();
   const [answer,setAnswer,clearDraft,id]=useDraft("rate"+(planId||"")+"-"+q.number,""),[result,setResult]=useState(null);
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
 
@@ -95,13 +98,14 @@ function Question({lesson,planId,numbers,question:q,history,request,reload,selec
     setBusy(true);setError("");
     try{
       const response=await request("/rate",{lessonId:lesson.id,number:q.number,answer,planId,eventId:id.current});
-      select(q.number);clearDraft();setResult(response.result);reload();window.dispatchEvent(new Event("nipras:plan-change"));
+      if(response.result.correct)tone("correct");select(q.number);clearDraft();setResult(response.result);reload();window.dispatchEvent(new Event("nipras:plan-change"));
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
   return <div className="rate-columns">
     <section>
       <h2>{q.number>=1100000&&!q.exam.startsWith("وزاري")?"تدريب إضافي":"أسئلة وزارية"}</h2>
+      <SupportLink to={"/settings?section=support&new=1&context="+encodeURIComponent("درس "+lesson.id+" سؤال "+q.number)}>الإبلاغ عن السؤال</SupportLink>
       <label>السؤال <select disabled={busy} value={q.number} onChange={e=>select(Number(e.target.value))}>
         {numbers.map((n,i)=><option key={n} value={n}>سؤال {i+1} {history[n]?" · تمت المحاولة":""}</option>)}
       </select></label>

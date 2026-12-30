@@ -1,14 +1,8 @@
 import {useAuth} from "./context/AuthContext";
-import { useEffect } from "react";
 import AppRoutes from "./routes/AppRoutes";
-import {TutorCompanionProvider} from './companion/TutorCompanionContext.jsx';
-
-export default function App() {
-  useEffect(() => {
-    document.documentElement.lang = "ar";
-    document.documentElement.dir = "rtl";
-  }, []);
-
-  const {auth}=useAuth();
-  return <TutorCompanionProvider key={auth.token || "guest"}><AppRoutes /></TutorCompanionProvider>;
+import {TutorCompanionProvider} from "./companion/TutorCompanionContext.jsx";
+import {Provider} from "./settings/provider";
+export default function App(){
+ const {auth}=useAuth();
+ return <Provider key={auth.token||"guest"}><TutorCompanionProvider><AppRoutes/></TutorCompanionProvider></Provider>
 }
