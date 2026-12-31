@@ -36,6 +36,8 @@ export function useVoiceBoard({page,pos,step,beat,lesson,audio,playing,started,f
         explanation:started?beat.say:"لم يبدأ الشرح بعد",question:asking,
         previous:started?previous.map(b=>b.say).join(" "):"",
         equation:[...page.keep,...page.lines.map(l=>l.parts.filter(p=>p.on).map(p=>p.text).join(""))].slice(-4).join(" · ")},
+      playing,
+      release(){hold(false)},
       pause(){hold(true);audio.current?.pause()},
       run(command,part){
         if(command==="pause"){this.pause();return true}

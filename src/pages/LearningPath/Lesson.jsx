@@ -6,14 +6,12 @@ import {useDraft} from "./useDraft";
 import { Link,useLocation,useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
   Check,
 
-  ListChecks,
   MessageCircle,
-  PencilLine,
-  Presentation,
   RotateCcw,
   Trophy,
 } from "lucide-react";
@@ -21,6 +19,14 @@ import {useVoiceLesson} from "../../voice/bridge";
 import { bookUrl, nameOf } from "../StudyPlan/course";
 import MathText from "../Quizzes/MathText";
 import { findLesson, isDone, lessonUrl, subjectUrl } from "./Trail";
+import LessonMenu from "./LessonMenu";
+import "./menu.css";
+import boardArt from "../../assets/lesson/board.webp";
+import bookArt from "../../assets/lesson/book.webp";
+import practiceArt from "../../assets/lesson/practice.webp";
+import quizArt from "../../assets/lesson/quiz.webp";
+import examArt from "../../assets/lesson/exam.webp";
+import summaryArt from "../../assets/lesson/summary.webp";
 import {eventId} from "../../services/eventId";
 import RateStudy, {LessonTutor} from "./RateStudy";
 import BoardLesson from "../BoardLesson";
@@ -162,23 +168,27 @@ function Feedback({ kind, feedback, lesson, retry }) {
   );
 }
 
+const kinds=["intro","summary","practice","quiz","exam"];
+// The menu ("") unless the address names an activity, a board part or a plan step.
+function activityIn(params,ready){
+  const kind=params.get("activity");
+  if(kinds.includes(kind)&&(kind!=="quiz"||ready))return kind;
+  return params.has("board")||params.has("plan")?"intro":"";
+}
+
 export default function Lesson({ lesson, subject, unit, save, request, celebration }) {
 
   const [params,setParams]=useSearchParams();
   const [reviewPlan,setReviewPlan]=useState(null);
-  const [phase, change] = useState(()=>{
-    const a=new URLSearchParams(location.search).get("activity");
-    if(a==="quiz"&&(!lesson.practice||lesson.board&&!lesson.board.completed&&!isDone(lesson)))return "intro";
-    return ["summary","practice","quiz","exam"].includes(a)?a:"intro";
-  });
+  const ready = lesson.practice && (!lesson.board || lesson.board.completed || isDone(lesson));
+  const [phase, change] = useState(()=>activityIn(params,ready));
   const route=useLocation();
-  useEffect(()=>{
-    if(!route.state?.niprasVoice||params.has("plan"))return;
-    const target=params.get("activity");
-    change(["summary","practice","exam"].includes(target)?target:"intro");
+  useEffect(()=>{ // the browser's back button and the voice assistant move through the address
+    if(params.has("plan"))return;
+    change(activityIn(params,ready));
     setFeedback(null);
   },[route.key]);
-  useVoiceLesson(lesson,nameOf(subject),unit.name,phase);
+  useVoiceLesson(lesson,nameOf(subject),unit.name,phase||"menu");
   usePlace(true,phase);
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -189,15 +199,23 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
   const session = useRef(null);
   const isQuiz = lesson.questions?.length > 0;
   const [exam,setExam]=useState();
-  const actions=[
-    ["intro","شاهد الشرح",Presentation,!lesson.board&&unavailable],
-    ["practice","تدرّب",PencilLine,!lesson.practiceQuestions?.length&&"لم تُضف تدريبات لهذا الدرس بعد."],
-    ["quiz","اختبار الدرس",ListChecks,!isQuiz&&"اختبار هذا الدرس غير متاح حاليًا."],
-    ["exam","أسئلة وزارية",ListChecks,!lesson.resources?.exams&&"لم تُضف أسئلة وزارية لهذا الدرس بعد."],
-    ["summary","تلخيص الدرس للمراجعة",BookOpen,!lesson.resources?.summary&&"ملخص هذا الدرس غير متاح حاليًا."]
+  const board=lesson.board;
+  const heard=board?Math.round(board.parts.reduce((n,p)=>n+p.cursor,0)/board.parts.reduce((n,p)=>n+p.total,0)*100):0;
+  const items=[
+    board
+      ?{kind:"intro",step:true,title:"شرح السبورة",about:"الأستاذ بشرح الدرس بالصوت وبكتب معك على السبورة.",art:boardArt,
+        done:board.completed,progress:heard,state:board.completed?"":heard?heard+"٪":"لم يبدأ",action:board.completed?"أعد الشرح":heard?"تابع الشرح":"ابدأ الشرح"}
+      :{kind:"intro",step:true,title:"اقرأ الدرس من الكتاب",about:unavailable,art:bookArt,done:Boolean(lesson.reported),action:"افتح"},
+    {kind:"practice",step:true,title:"تدرّب",about:"جرّب بنفسك على الدرس مع شرح الحل.",
+      art:practiceArt,soon:!lesson.practiceQuestions?.length,done:Boolean(lesson.practice),action:"افتح التدريب"},
+    {kind:"quiz",step:true,title:"اختبار الدرس",about:isQuiz?"درجة النجاح "+lesson.pass+"٪":"اختبار قصير على الدرس",art:quizArt,soon:!isQuiz,
+      locked:isQuiz&&!ready&&"أكمل التدريب"+(board&&!board.completed?" وشرح السبورة":"")+" أولًا",
+      done:isQuiz&&isDone(lesson),state:lesson.score!=null?lesson.score+"٪":"",action:"ابدأ الاختبار"},
+    {kind:"exam",title:"أسئلة وزارية",about:"أسئلة من امتحانات الوزارة على هذا الدرس.",art:examArt,soon:!lesson.resources?.exams,action:"افتح الأسئلة"},
+    {kind:"summary",title:"تلخيص الدرس",about:"مراجعة سريعة للقوانين والأفكار.",art:summaryArt,soon:!lesson.resources?.summary,action:"افتح التلخيص"},
   ];
-  const missing=actions.find(([k])=>k===phase)?.[3];
-  const ready = lesson.practice && (!lesson.board || lesson.board.completed || isDone(lesson));
+  const open=items.find(item=>item.kind===phase);
+  const missing=phase&&phase!=="intro"&&open.soon&&open.title+" · قريبًا";
   const next = findLesson(subject, subject.nextId);
   const done = isDone(lesson);
   const readingReview = useRef(eventId());
@@ -229,10 +247,13 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
   function choose(kind) {
     if (busy) return;
 
-    if(!params.has("plan")&&params.get("activity")!==kind){
-      const next=new URLSearchParams(params);
-      next.set("activity",kind);
-      setParams(next,{replace:true,preventScrollReset:true});
+    if(!params.has("plan")&&kind!==phase){
+      const next=new URLSearchParams({lesson:lesson.id});
+      if(kind)next.set("activity",kind);
+      // Activities replace each other, so "back" always returns to the lesson menu.
+      const parents=route.state?.pathParents||[];
+      setParams(next,{replace:!!phase,preventScrollReset:true,
+        state:{pathParents:phase?parents:[route.pathname+route.search,...parents].slice(0,2)}});
     }
     change(kind);
     setFeedback(null);
@@ -263,6 +284,12 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
     }
   }
 
+  const menuLink=className=>params.has("plan")
+    ?<button type="button" className={className} onClick={()=>choose("")}><ArrowRight size={18}/>أنشطة الدرس</button>
+    :<ReturnLink className={className} to={lessonUrl(lesson.id)}><ArrowRight size={18}/>أنشطة الدرس</ReturnLink>;
+  const afterBoard=!lesson.practice&&isQuiz?{label:"تدرّب على الدرس",open:()=>choose("practice")}
+    :isQuiz&&ready?{label:"اختبار الدرس",open:()=>choose("quiz")}:null;
+
   return (
     <article className="lp-lesson">
       <PlanStrip setExam={setExam} activePhase={phase} setReviewPlan={setReviewPlan} lessonId={lesson.id} onPhase={kind=>choose(kind==="quiz"&&!ready||!isQuiz&&["quiz","practice"].includes(kind)?"intro":kind)}/>
@@ -273,22 +300,8 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
         <h1>{lesson.label}</h1>
         {lesson.score != null && <p>أفضل نتيجة في الاختبار {lesson.score}٪</p>}
       </header>
-        <div className="lp-layout">
-          <aside className="lp-steps">
-            <h2>أنشطة الدرس</h2>
-            {actions.map(([kind,title,Icon,missing])=>{
-              const blocked=kind==="quiz"&&!missing&&!ready;
-              return <button key={kind} aria-pressed={phase===kind} disabled={busy||blocked}
-                data-testid={"path-"+kind} data-missing={missing||undefined} onClick={()=>choose(kind)}>
-                <Icon/>{title}
-                {missing?<small>غير مضاف</small>:blocked?<small>مقفل · أكمل التدريب{lesson.board&&!lesson.board.completed?" وشرح السبورة":""}</small>:
-                  (kind==="intro"&&lesson.board?.completed||kind==="practice"&&lesson.practice||kind==="quiz"&&done)?<Check/>:null}
-              </button>
-            })}
-            {isQuiz&&ready&&<small>درجة النجاح {lesson.pass}٪</small>}
-            <Resources {...{ lesson, subject }} />
-          </aside>
-          <section className="lp-stage" ref={stage} tabIndex={-1} aria-label="نشاط الدرس">
+        <section className={phase?"lp-stage":"lp-menu"} ref={stage} tabIndex={-1} aria-label={open?.title||"أنشطة الدرس"}>
+            {phase&&menuLink("lm-back")}
             {celebration && (
               <div className="lp-celebrate" role="status">
                 <Trophy size={24} />
@@ -300,9 +313,12 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                 يحتاج هذا الدرس إلى مراجعة. استعن بالكتاب أو اسأل المعلّم قبل المحاولة.
               </p>
             )}
-            <div hidden={phase !== "intro"}>
+            {!phase&&<LessonMenu items={items} busy={busy} onOpen={choose}>
+              <div className="lm-more"><h2>كتب ومساعدة</h2><Resources {...{ lesson, subject }} /></div>
+            </LessonMenu>}
+            {phase==="intro"&&<div>
               {lesson.board ? (
-                phase==="intro"&&<BoardLesson lesson={lesson} subject={nameOf(subject)} save={save}/>
+                <BoardLesson lesson={lesson} subject={nameOf(subject)} save={save} back={menuLink("board-back")} next={afterBoard}/>
               ) : (
                 <div className="lp-reading">
                   <BookOpen size={42} />
@@ -321,8 +337,7 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                   )}
                 </div>
               )}
-              {!lesson.board&&phase==="intro"&&<LessonTutor lesson={lesson} activity="intro"/>}
-              <Recall pulse={pulse} />
+              {!lesson.board&&<><LessonTutor lesson={lesson} activity="intro"/><Recall pulse={pulse} /></>}
               {!isQuiz && (
                 <div className="lp-notice">
                   <p>
@@ -346,8 +361,9 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                   )}
                 </div>
               )}
-            </div>
-            {missing&&phase!=="intro"&&<div className="lp-missing" role="status">{missing}</div>}
+            </div>}
+            {lesson.board&&phase==="summary"&&<Recall pulse={pulse} />}
+            {missing&&<div className="lp-missing" role="status">{missing}</div>}
             {!missing && ["summary","exam"].includes(phase) && <RateStudy key={phase+JSON.stringify(exam)} lesson={lesson} group={exam?.numbers} planId={exam?.planId} reviewPlan={reviewPlan} phase={phase}/>}
             {!missing&&["quiz","practice"].includes(phase) && <div className="rate-columns"><div>{feedback ? (
                 <Feedback {...{ lesson, feedback }} kind={phase} retry={() => choose(phase)} />
@@ -385,8 +401,7 @@ export default function Lesson({ lesson, subject, unit, save, request, celebrati
                 )
               )}
             </footer>
-          </section>
-        </div>
+        </section>
     </article>
   );
 }

@@ -8,6 +8,7 @@
 .wb-sheet { box-sizing: border-box; padding: .5em 1.2em .7em; animation: wb-clean .35s ease-out; }
 @keyframes wb-clean { from { opacity: 0; } }
 .wb-sheet h2 { margin: 0 0 .35em; text-align: center; font-size: 1.15em; font-weight: 700; color: var(--red); }
+.wb-page .wb .wb-sheet h2 { font-family: inherit; } /* the site gives every heading its own font */
 .wb-sheet h2 span { display: inline-block; padding: 0 .3em .05em; border-bottom: .12em solid var(--red); border-radius: 0 0 60% 40% / 0 0 .35em .2em; }
 .wb-keep { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.6em; margin-bottom: .4em; padding: .1em .8em; font-size: .85em; white-space: pre; background: #f1f4f6; border-radius: .6em; }
 .wb-body { display: flex; align-items: center; gap: 1.2em; }
