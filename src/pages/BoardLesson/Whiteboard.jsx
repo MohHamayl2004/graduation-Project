@@ -24,7 +24,7 @@ const voiceOf = (lesson, id) => `${import.meta.env.BASE_URL}audio/board-${lesson
 import {rateOfChangePart1} from "../../data/boards/rateOfChangePart1.js";
 import part1Timings from "../../data/boards/rateOfChangePart1.timings.json";
 const content={[rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings}};
-export default function Whiteboard({code,initial,limit,onBeat}){
+export default function Whiteboard({code,initial,limit,onBeat,onSlide,lead,saved,next}){
   const {lesson,timings}=content[code];
   const {p}=usePrefs();
   const [first]=useState(initial);
@@ -145,6 +145,9 @@ export default function Whiteboard({code,initial,limit,onBeat}){
 
   const page = useMemo(() => boardAt(lesson, started ? pos : { step: 0, beat: 0, wrote: 0 }), [lesson, pos, started]);
   useVoiceBoard({page,pos,step,beat,lesson,audio,playing,started,finished,asking,solved,go,main,back,hold});
+  // A slide is over at its last sentence, or once the section's last one was said.
+  const slideOver = started && !finished && Boolean(last ? over || !speaks || asking : step.beats[pos.beat + 1].page);
+  useEffect(() => { if (slideOver) onSlide?.(); }, [slideOver, page.key]);
   const Figure = figures[page.figure];
   const board = useRef(null);
   const sheet = useRef(null);
@@ -158,7 +161,7 @@ export default function Whiteboard({code,initial,limit,onBeat}){
         el.style.fontSize = `${size}px`;
         if (el.offsetHeight <= view.clientHeight && el.scrollWidth <= el.clientWidth) small = size; else big = size;
       }
-      el.style.fontSize = `${Math.max(15,small)}px`;
+      el.style.fontSize = `${small}px`;
     };
     fit();
     const watch = new ResizeObserver(fit);
@@ -169,7 +172,9 @@ export default function Whiteboard({code,initial,limit,onBeat}){
 
   return <div className="bd-page wb-page" dir="rtl">
     <header className="bd-top">
+      {lead}
       <div><small>{lesson.unit}</small><h1>{lesson.title}</h1></div>
+      {saved}
       <label>السرعة<select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[0.8, 1, 1.25, 1.5].map((s) => <option key={s} value={s}>×{arabic(s)}</option>)}</select></label>
     </header>
     <nav className="bd-chapters" aria-label="أقسام الدرس">{lesson.steps.map((s, i) => <button type="button" key={s.id} aria-current={i === pos.step ? "step" : undefined} onClick={() => go(i, 0)}>
@@ -196,7 +201,8 @@ export default function Whiteboard({code,initial,limit,onBeat}){
     <footer className="wb-bar">{finished ? <>
       <p><strong>وصلت لنهاية العرض. جاوبت صح من أول مرة على {arabic(firstTry)} من {arabic(graded.length)}.</strong> حلّ المثالين كمان مرة بإيدك، وإذا بدك ترجع لأي قسم اكبس اسمه فوق.</p>
       <div><button type="button" className="bd-plain" onClick={() => { setAnswers({}); go(first.step, first.beat); }}>أعد الدرس</button>
-        <Link className="bd-main" to={ministryUrl(lesson.examLesson)}>الأسئلة الوزارية<ArrowLeft size={18} /></Link></div>
+        <Link className={next ? "bd-plain" : "bd-main"} to={ministryUrl(lesson.examLesson)}>الأسئلة الوزارية<ArrowLeft size={18} /></Link>
+        {next && <button type="button" className="bd-main" onClick={next.open}>{next.label}<ArrowLeft size={18} /></button>}</div>
     </> : asking ? <>
       <p className="wb-ask" aria-live="polite"><strong><MathText>{ask.q}</MathText></strong>
         {picked !== undefined && <span className={solved ? "is-right" : "is-wrong"}><MathText>{ask.reply ?? (solved ? "صح عليك! نكمّل." : `${ask.choices[picked].why} جرّب كمان مرة.`)}</MathText></span>}</p>
@@ -214,7 +220,7 @@ export default function Whiteboard({code,initial,limit,onBeat}){
         <button type="button" className="bd-icon" disabled={!started || !(pos.step + pos.beat)} onClick={back} aria-label="ارجع جملة"><ArrowRight size={20} /></button>
         {started && speaks && <button type="button" className="wb-play" onClick={toggle} aria-label={playing ? "إيقاف مؤقت" : "تشغيل الشرح"}>{playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>}
         {started && <button type="button" className="bd-icon" onClick={forward} aria-label="الجملة الجاي"><ArrowLeft size={20} /></button>}
-        {(!started || waits) && <button type="button" className="bd-main wb-main" onClick={main}>{!started ? <><Play size={20} fill="currentColor" />{first.step||first.beat?"تابع الشرح":"ابدأ الشرح"}</>
+        {(!started || waits) && <button type="button" className="bd-main wb-main" autoFocus={!started} onClick={main}>{!started ? <><Play size={20} fill="currentColor" />{first.step||first.beat?"تابع الشرح":"ابدأ الشرح"}</>
           : <>{!last ? "كمّل" : pos.step < lesson.steps.length - 1 ? `القسم الجاي: ${lesson.chapters[lesson.steps[pos.step + 1].chapter]}` : "إنهاء الدرس"}<ArrowLeft size={20} /></>}</button>}
       </div>
     </>}</footer>
