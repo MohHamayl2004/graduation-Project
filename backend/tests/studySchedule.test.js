@@ -32,10 +32,11 @@ function verify(g, slots) {
   assert.equal(g.scheduledStudyMinutes + g.remainingStudyMinutes, g.requiredStudyMinutes);
   assert.equal(g.scheduledStudyMinutes + g.breakMinutes + g.unusedMinutes, g.availableMinutes);
   for (const lesson of g.lessons) for (const activity of lesson.activities) {
-    const fragments = g.sessions.filter((s) => s.lessonId === lesson.lessonId).flatMap((s) => s.activities.filter((a) => a.id === activity.id));
+    const same = (a) => a.id === activity.id && a.code === activity.code; // a lesson can have several boards
+    const fragments = g.sessions.filter((s) => s.lessonId === lesson.lessonId).flatMap((s) => s.activities.filter(same));
     let offset = 0;
     for (const part of fragments) { assert.equal(part.offsetMinutes, offset); offset += part.minutes; }
-    const remaining = g.remaining.find((l) => l.lessonId === lesson.lessonId)?.activities.find((a) => a.id === activity.id)?.minutes || 0;
+    const remaining = g.remaining.find((l) => l.lessonId === lesson.lessonId)?.activities.find(same)?.minutes || 0;
     assert.equal(offset + remaining, activity.minutes);
   }
 }

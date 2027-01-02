@@ -73,7 +73,7 @@ function Sessions({ items, title }) {
             {s.activities?.length > 0 && (
               <details className="session-activities">
                 <summary>توزيع وقت الجلسة</summary>
-                {s.activities.map(a => <p key={a.id}><b>{a.title} · {a.minutes} د</b> {a.guidance}</p>)}
+                {s.activities.map(a => <p key={a.id + (a.code ?? "")}><b>{a.title} · {a.minutes} د</b> {a.guidance}</p>)}
               </details>
             )}
           </div>

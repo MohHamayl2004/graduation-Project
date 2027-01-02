@@ -40,6 +40,19 @@
 .bd-today { fill: url(#wb-hatch); }
 .wb-figure .bd-gain { fill: url(#wb-hatch-gain); stroke: var(--green); }
 .wb-figure .bd-hop { fill: none; stroke: var(--green); stroke-width: 3.4; stroke-linecap: round; }
+.wb-figure .fig-curve { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; }
+.wb-figure :is(.fig-secant, .fig-long, .fig-down) { stroke: var(--red); stroke-width: 4; }
+.wb-figure .fig-long { stroke-dasharray: 9 8; }
+.wb-figure .fig-dash { stroke-dasharray: 8 8; }
+.wb-figure .fig-guide { stroke: #98a3ab; stroke-width: 1.8; stroke-dasharray: 4 6; }
+.wb-figure .fig-axis { stroke-width: 2.4; }
+.wb-figure .fig-up { stroke: var(--green); stroke-width: 4; }
+.wb-figure .fig-flat { stroke: #c86a00; stroke-width: 4; }
+.wb-figure .fig-angle { fill: none; stroke: var(--green); stroke-width: 4.5; }
+.wb-figure .bd-graph .is-dy { fill: var(--blue); }
+.wb-figure .fig-tip { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wb-figure .fig-body { fill: #fff; stroke: var(--blue); stroke-width: 4; }
+.wb-figure .fig-wheel { fill: var(--ink); }
 .wb-figure .bd-dot { fill: var(--red); stroke: #fff; }
 
 .wb-bar { min-height: 96px; margin: 10px 16px 12px; padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #fff; border: 1px solid #d3dade; border-radius: 16px; }
@@ -61,10 +74,14 @@
 .wb-page [aria-current] .bd-bar i { background: var(--red); }
 
 @media (max-width: 820px) {
-  .wb-page .bd-top label { display: none; }
+  .wb-page .bd-top :is(label, small) { display: none; }
+  .wb-page .bd-top h1 { font-size: 1rem; line-height: 1.35; }
+  .wb-page .wb .wb-line { min-height: 0; } /* touch sizes would push the writing off the board */
   .wb { margin: 0 8px; border-width: 6px; }
   .wb-sheet { padding-inline: .6em; }
   .wb-body { flex-direction: column-reverse; align-items: stretch; gap: .3em; }
+  .wb-lines { gap: .1em; }
+  .wb .qz-math { line-height: 1.5; }
   .wb-figure { flex: none; align-self: center; width: 11em; }
   .wb-bar { margin: 8px; padding: 10px 12px; flex-direction: column; align-items: stretch; gap: 8px; }
   .wb-bar p { flex: none; height: 6.8em; overflow: auto; } /* a fixed height, or the board would jump */
