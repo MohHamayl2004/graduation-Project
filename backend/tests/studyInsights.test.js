@@ -51,7 +51,7 @@ test("the tutor recommends the actual next action and respects configured starts
   assert.match(playing, /شرح السبورة/);
   assert.doesNotMatch(playing,/الثانية 54/);
   const retry = answer({
-    record: { nodes: { [first]: { boards: {"1-1-p1":{cursor:73}}, practice: true, score: 40 } } },
+    record: { nodes: { [first]: { boards: {"1-1-p1":{cursor:73},"1-1-p2":{cursor:77},"1-1-p3":{cursor:64},"1-1-p4":{cursor:60}}, practice: true, score: 40 } } },
   });
   assert.match(retry, /أعد الاختبار/);
   assert.match(retry, /40٪/);

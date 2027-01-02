@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 const ministryUrl=lesson=>"/quizzes?lesson="+encodeURIComponent(lesson);
 import MathText from "../Quizzes/MathText";
-import { Growth, NumberLine } from "./Figures";
+import { Falling, Growth, NumberLine, Piecewise, Road, Root, Sales, Secant } from "./Figures";
 import { boardAt, follow } from "./whiteboardFlow.js";
 import "@fontsource/playpen-sans-arabic/arabic-400.css";
 import "@fontsource/playpen-sans-arabic/arabic-700.css";
@@ -15,7 +15,7 @@ import "../Quizzes/quizzes.css";
 import "./board.css";
 import "./whiteboard.css";
 
-const figures = { growth: Growth, numberLine: NumberLine };
+const figures = { growth: Growth, numberLine: NumberLine, secant: Secant, falling: Falling, sales: Sales, root: Root, piecewise: Piecewise, road: Road };
 const arabic = (n) => String(n).replace(".", ",").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 const voiceOf = (lesson, id) => `${import.meta.env.BASE_URL}audio/board-${lesson.code}/${id}.mp3`;
 
@@ -23,14 +23,26 @@ const voiceOf = (lesson, id) => `${import.meta.env.BASE_URL}audio/board-${lesson
 // reads it, and stops at each question until the student chooses an answer.
 import {rateOfChangePart1} from "../../data/boards/rateOfChangePart1.js";
 import part1Timings from "../../data/boards/rateOfChangePart1.timings.json";
-const content={[rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings}};
+import {rateOfChangePart2} from "../../data/boards/rateOfChangePart2.js";
+import part2Timings from "../../data/boards/rateOfChangePart2.timings.json";
+import {rateOfChangePart3} from "../../data/boards/rateOfChangePart3.js";
+import part3Timings from "../../data/boards/rateOfChangePart3.timings.json";
+import {rateOfChangePart4} from "../../data/boards/rateOfChangePart4.js";
+import part4Timings from "../../data/boards/rateOfChangePart4.timings.json";
+const content={
+  [rateOfChangePart1.code]:{lesson:rateOfChangePart1,timings:part1Timings},
+  [rateOfChangePart2.code]:{lesson:rateOfChangePart2,timings:part2Timings},
+  [rateOfChangePart3.code]:{lesson:rateOfChangePart3,timings:part3Timings},
+  [rateOfChangePart4.code]:{lesson:rateOfChangePart4,timings:part4Timings},
+};
 export default function Whiteboard({code,initial,limit,onBeat,onSlide,lead,saved,next}){
   const {lesson,timings}=content[code];
+  const recorded=Boolean(timings[lesson.steps[0].id].end); // until its voice is made, a board is read
   const {p}=usePrefs();
   const [first]=useState(initial);
 
   const [pos, setPos] = useState({ step: first.step, beat: first.beat, wrote: Infinity, wait: true });
-  const [voice, setVoice] = useState(true);
+  const [voice, setVoice] = useState(recorded);
   const [rate, setRate] = useState(p.rate);
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -87,7 +99,7 @@ export default function Whiteboard({code,initial,limit,onBeat,onSlide,lead,saved
     el.onerror = () => { if (el.getAttribute("src")) { setFailed(true); setPlaying(false); setPos((p) => ({ ...p, wrote: Infinity, wait: true })); } };
     return () => { cancelAnimationFrame(frame); el.onplay = el.onpause = el.ontimeupdate = el.onended = el.onerror = null; el.pause(); el.removeAttribute("src"); };
   }, [lesson, timings]);
-  useEffect(() => { if (audio.current.getAttribute("src") !== src) audio.current.src = src; }, [src]); // setting it twice would stop the voice
+  useEffect(() => { if (recorded && audio.current.getAttribute("src") !== src) audio.current.src = src; }, [src]); // setting it twice would stop the voice
   useEffect(() => { audio.current.defaultPlaybackRate = audio.current.playbackRate = rate; }, [rate]);
 
   const go = useCallback((s, b, speak = speaks) => {
@@ -215,7 +227,7 @@ export default function Whiteboard({code,initial,limit,onBeat,onSlide,lead,saved
     </> : <>
       <p aria-live={speaks ? "off" : "polite"}>{!started ? "جاهز؟ هات دفترك وقلمك، واكتب مع الأستاذ خطوة بخطوة." : failed && voice ? <><small>الصوت غير متاح. <button onClick={()=>{setFailed(false);audio.current.load();go(pos.step,pos.beat,true)}}>إعادة المحاولة</button></small> {beat.say}</> : (p.captions||!voice||!p.board?beat.say:null)}</p>
       <div>
-        <button type="button" className="bd-icon" disabled={failed} aria-pressed={speaks} title={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"} aria-label={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"}
+        <button type="button" className="bd-icon" disabled={failed || !recorded} aria-pressed={speaks} title={!recorded ? "صوت هذا الجزء قريبًا" : speaks ? "اقرأ بدون صوت" : "شغّل الصوت"} aria-label={speaks ? "اقرأ بدون صوت" : "شغّل الصوت"}
           onClick={() => { setVoice(!voice); if (started) go(pos.step, pos.beat, !voice); }}>{speaks ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
         <button type="button" className="bd-icon" disabled={!started || !(pos.step + pos.beat)} onClick={back} aria-label="ارجع جملة"><ArrowRight size={20} /></button>
         {started && speaks && <button type="button" className="wb-play" onClick={toggle} aria-label={playing ? "إيقاف مؤقت" : "تشغيل الشرح"}>{playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button>}

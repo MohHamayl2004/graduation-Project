@@ -28,7 +28,8 @@ export default function BoardLesson({lesson,subject,save,back,next}){
   return <Embedded key={search} {...{lesson,subject,save,search,back,next}}/>;
 }
 function Embedded({lesson,subject,save,search,back,next}){
-  const parts=partsFor(lesson.id);
+  // Only the parts the server knows too: the site can be updated before it.
+  const parts=partsFor(lesson.id).filter(p=>lesson.board?.parts.some(b=>b.code===p.code));
   const q=new URLSearchParams(search);
   const {p}=usePrefs();
   const [selected,select]=useState(()=>parts.find(p=>p.code===q.get("board"))||parts.find((p,i)=>!lesson.board.parts[i].completed)||parts[0]);
@@ -52,6 +53,7 @@ function Embedded({lesson,subject,save,search,back,next}){
   const to=scoped&&Number.isInteger(+q.get("to"))&&+q.get("to")>from&&+q.get("to")<=state.total?+q.get("to"):state.total;
   const start=p.continueBoard&&state.cursor>=from&&state.cursor<to?state.cursor:from;
   const change=n=>select(parts[n]);
+  const onward=!scoped&&parts[i+1]?{label:"الجزء الجاي",open:()=>change(i+1)}:next;
   // Outside the page, whose own containers would keep it from filling the window.
   return createPortal(<div className="embedded-board" dir="rtl"><div className="board-main">
     {parts.length>1&&<div className="board-menu">
@@ -61,7 +63,7 @@ function Embedded({lesson,subject,save,search,back,next}){
     {error&&<p role="alert">تعذّر حفظ التقدّم. <button onClick={()=>window.location.reload()}>استئناف من آخر حفظ</button></p>}
     <LoadGuard back={back}><Suspense fallback={<p className="board-wait">جارٍ تحميل السبورة…</p>}>
       <Player key={selected.code} code={selected.code} initial={selected.beats[start]} limit={to}
-        onBeat={record} onSlide={()=>setSlides(n=>n+1)} lead={back} next={next}
+        onBeat={record} onSlide={()=>setSlides(n=>n+1)} lead={back} next={onward}
         saved={<span className="board-saved" title="يكتمل الجزء عند متابعة جميع الجمل بالترتيب بالصوت أو القراءة">{state.completed?"مكتمل":"تقدّمك "+Math.round(state.cursor/state.total*100)+"٪"}</span>}/>
     </Suspense></LoadGuard>
     {talks&&<VoiceSlot lesson={lesson} subject={subject} part={selected} select={change} parts={parts}/>}

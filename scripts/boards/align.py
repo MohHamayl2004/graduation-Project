@@ -1,12 +1,13 @@
 """Cut one recorded narration of a whiteboard lesson into sections, with a time for every beat.
 
-    python scripts/boards/align.py <recording.mp3> <words.json> <board file> <export>
+    python scripts/boards/align.py <recording.mp3> <words.json> <board file> <export> [clean.wav]
 
 The recording reads every `say` of the lesson in order. words.json is [[word, start, end], ...]
 from any speech recogniser (faster-whisper with word_timestamps). Writes
 public/audio/board-<code>/<step>.mp3 and <board file>.timings.json: `starts` is when each beat
 is said, `writes` when the voice begins the words each piece of writing waits for (`at`) and
 `text` a fingerprint of the words. Needs ffmpeg on PATH.
+The sections are cut from clean.wav when given: the same recording after scripts/boards/clean.py.
 """
 import difflib
 import hashlib
@@ -19,11 +20,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NUMBERS = {"0": "صفر", "1": "واحد", "2": "اثنين", "3": "ثلاثه", "4": "اربعه", "5": "خمسه", "6": "سته", "7": "سبعه", "8": "ثمانيه", "9": "تسعه", "10": "عشره"}
 
+TEENS = {10: "عشرة", 11: "احدعش", 12: "اثنطعش", 13: "ثلطعش", 14: "اربعطعش", 15: "خمسطعش", 16: "ستطعش", 17: "سبعطعش", 18: "ثمنطعش", 19: "تسعطعش"}
+TENS = {2: "عشرين", 3: "ثلاثين", 4: "أربعين", 5: "خمسين", 6: "ستين", 7: "سبعين", 8: "ثمانين", 9: "تسعين"}
+HUNDREDS = {1: "مية", 2: "ميتين", 3: "ثلاثمية", 4: "أربعمية", 5: "خمسمية", 6: "ستمية", 7: "سبعمية", 8: "ثمانمية", 9: "تسعمية"}
+
 
 def plain(word):
     word = re.sub(r"[^\w]|[\u064b-\u0652_]", "", word)
     word = NUMBERS.get(word, word)
     return re.sub("[أإآ]", "ا", word).replace("ة", "ه").replace("ى", "ي").replace("تلات", "ثلاث")
+
+
+def spoken(word, start, end):
+    """A number the recogniser wrote in digits, as the words the voice says, sharing its time."""
+    digits = re.sub(r"[^\w]", "", word)
+    n = int(digits) if digits.isdecimal() else 0
+    if n and n % 1000 == 0:  # the unknown "ألف" is often heard as a thousand
+        words = [NUMBERS.get(str(n // 1000), "")] * (n > 1000) + ["ألف"]
+        step = (end - start) / len(words)
+        return [(plain(w), start + i * step, start + (i + 1) * step) for i, w in enumerate(words)]
+    if not 10 < n < 1000:
+        return [(plain(word), start, end)]
+    ones, tens = n % 10, n % 100 // 10
+    words = [HUNDREDS[n // 100]] if n >= 100 else []
+    if n % 100 in TEENS:
+        words.append(TEENS[n % 100])
+    else:
+        words += [NUMBERS[str(ones)]] * bool(ones) + [TENS[tens]] * bool(tens)
+    words = [plain(w if i == 0 else "و" + w) for i, w in enumerate(words)]
+    step = (end - start) / len(words)
+    return [(w, start + i * step, start + (i + 1) * step) for i, w in enumerate(words)]
 
 
 def silences(recording):
@@ -32,10 +58,10 @@ def silences(recording):
     return [(float(a), float(b)) for a, b in re.findall(r"silence_start: ([\d.-]+).*?silence_end: ([\d.]+)", log, re.S)]
 
 
-def main(recording, words_file, board_file, export):
+def main(recording, words_file, board_file, export, clean=None):
     out = subprocess.run(["node", "-e", f"import('./{board_file}').then(m => process.stdout.write(JSON.stringify(m.{export})))"], cwd=ROOT, capture_output=True, check=True)
     board = json.loads(out.stdout.decode("utf-8"))
-    heard = [(plain(w), a, b) for w, a, b in json.loads(Path(words_file).read_text("utf-8")) if plain(w)]
+    heard = [piece for w, a, b in json.loads(Path(words_file).read_text("utf-8")) if plain(w) for piece in spoken(w, a, b)]
     said, marks, cues = [], [], []  # every written word; the word each beat, and each piece of writing, starts at
     for step in board["steps"]:
         for i, beat in enumerate(step["beats"]):
@@ -93,7 +119,7 @@ def main(recording, words_file, board_file, export):
             "starts": starts,
             "writes": writes,
             "end": round(end - begin, 2)}
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{begin:.3f}", "-t", f"{end - begin:.3f}", "-i", recording, "-ac", "1", "-b:a", "64k",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{begin:.3f}", "-t", f"{end - begin:.3f}", "-i", clean or recording, "-ac", "1", "-b:a", "64k",
                         "-map_metadata", "-1", str(folder / f"{step['id']}.mp3")], check=True)
         print(step["id"], timings[step["id"]]["end"], starts)
     print(f"{exact} of {len(said)} words heard exactly")

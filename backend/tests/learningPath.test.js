@@ -175,6 +175,12 @@ test(
     await a.post(first, {kind:"quiz",answers:quizAnswers()},400);
     await LearningPath.updateOne(pathKey(a.user),{$set:{["nodes."+first+".boards.1-1-p1.cursor"]:72}});
     await a.post(first,{...beat,index:72});
+    assert.equal(lesson(await a.view(),first).board.completed,false);
+    for (const [code,last] of [["1-1-p2",76],["1-1-p3",63],["1-1-p4",59]]) {
+      assert.equal(lesson(await a.view(),first).board.completed,false);
+      await LearningPath.updateOne(pathKey(a.user),{$set:{["nodes."+first+".boards."+code+".cursor"]:last}});
+      await a.post(first,{...beat,code,index:last});
+    }
     assert.equal(lesson(await a.view(),first).board.completed,true);
     const failed = await a.post(first, {
       kind: "quiz",

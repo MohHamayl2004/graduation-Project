@@ -1,4 +1,7 @@
 import timings from "../src/data/boards/rateOfChangePart1.timings.json" with {type:"json"};
+import timings2 from "../src/data/boards/rateOfChangePart2.timings.json" with {type:"json"};
+import timings3 from "../src/data/boards/rateOfChangePart3.timings.json" with {type:"json"};
+import timings4 from "../src/data/boards/rateOfChangePart4.timings.json" with {type:"json"};
 
 // Seconds at normal speed, measured from each chapter's MP3.
 export function part(code,title,cues,durations,estimateMinutes=10){
@@ -13,7 +16,13 @@ export function part(code,title,cues,durations,estimateMinutes=10){
   return {code,title,beats,seconds,minutes:seconds?Math.ceil(seconds/60):estimateMinutes};
 }
 export const boards={"math-u1-l1":[part("1-1-p1","الجزء الأول · التعريف والحساب",timings,
-  {story:112.64,definition:93.01,condition:49.437,example:166.235,"ministry-solved":131.259,recap:34.025})]};
+  {story:112.64,definition:93.01,condition:49.437,example:166.235,"ministry-solved":131.259,recap:34.025}),
+  part("1-1-p2","الجزء الثاني · القاطع وزاوية ميله",timings2,
+    {recall:35.835,secant:123.75,angle:113.635,example:126.878,graph:154.759,"ministry-solved":130.545,recap:35.16}),
+  part("1-1-p3","الجزء الثالث · إيجاد المجهول",timings3,
+    {idea:69.396,value:91.691,root:70.155,solve:116.555,"ministry-2018":89.664,"ministry-2020":88.952,recap:32.55}),
+  part("1-1-p4","الجزء الرابع · المتشعب والسرعة",timings4,
+    {rules:69.988,positive:61.251,negative:54.719,use:60.876,speed:48.294,"speed-example":97.755,"ministry-solved":64.98,recap:31.977})]};
 export const partsFor=id=>boards[id]??[];
 export const boardTitle="شرح السبورة";
 export const unavailable="شرح السبورة لهذا الدرس سيُضاف قريبًا.";
